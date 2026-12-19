@@ -1,0 +1,60 @@
+import type { DocumentAppliedPaymentDto, DocumentStatus } from "@/types/sales.types";
+
+export interface DocumentItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  weightKg: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface PurchaseDto {
+  id: string;
+  purchaseNumber: string;
+  vendorId: string | null;
+  vendorName: string;
+  orderDate: string;
+  dueDate: string;
+  description: string;
+  itemCount: number;
+  status: DocumentStatus | "Received";
+  discount: number;
+  total: number;
+  grandTotal: number;
+  amountPaid: number;
+  amountReceivedOnOrder: number;
+  payable: number;
+  paymentMethod: string;
+  weightNote: string;
+  deletedAt: string | null;
+  items: DocumentItemDto[];
+  payments: DocumentAppliedPaymentDto[];
+}
+
+export interface DocumentItemRequest {
+  productId?: string;
+  quantity: number;
+  weightKg?: number;
+  unitPrice: number;
+}
+
+export interface PurchaseCreateRequest {
+  partyId?: string;
+  description?: string;
+  issueDate?: string;
+  dueDate?: string;
+  discount?: number;
+  paidAmount?: number;
+  totalAmount?: number;
+  paymentMethod?: string;
+  weightNote?: string;
+  items?: DocumentItemRequest[];
+}
+
+export interface DocumentPaymentRequest {
+  paymentDate: string;
+  method: string;
+  amount: number;
+}

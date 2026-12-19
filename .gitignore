@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+
+# Build output (Vite / TanStack Start / Nitro)
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.nitro/
+.tanstack/
+*.local
+
+# Zipped build artifacts
+.output*.zip
+*.zip
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Environment files
+# .env.production holds public VITE_* values only and is committed on purpose.
+.env
+.env.*
+!.env.example
+!.env.production
+
+# Tests / coverage
+coverage/
+*.lcov
+.vitest/
+
+# Caches
+.eslintcache
+.cache/
+*.tsbuildinfo
+.vite/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+bun-debug.log*
+lerna-debug.log*
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.vs/
+*.suo
+*.sw?
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini

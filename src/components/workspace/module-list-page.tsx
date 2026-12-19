@@ -1,0 +1,318 @@
+import { ArrowUpRight, CirclePlus, Eye, ListChecks, Pencil, Trash2 } from "lucide-react";
+import { getConfiguredCurrency } from "@/services/api/apiConfig";
+
+import { AppShell } from "@/components/layout/app-shell";
+import type { WorkspacePageData } from "@/types/common.types";
+import { formatAmount } from "@/utils/format";
+
+export type WorkspaceModuleKey =
+  "customers" | "vendors" | "products" | "sales" | "purchases" | "payments";
+
+const moduleCopy: Record<
+  WorkspaceModuleKey,
+  { title: string; description: string; amountLabel: string }
+> = {
+  customers: {
+    title: "Customers",
+    description: "Keep customer details and outstanding balances in one place.",
+    amountLabel: "Balance due",
+  },
+  vendors: {
+    title: "Vendors",
+    description: "Track your suppliers, recent purchases, and amounts to pay.",
+    amountLabel: "Balance due",
+  },
+  products: {
+    title: "Products",
+    description: "Keep an eye on your catalog, stock levels, and selling prices.",
+    amountLabel: "Unit price",
+  },
+  sales: {
+    title: "Sales",
+    description: "Review customer invoices and follow the status of each sale.",
+    amountLabel: "Total",
+  },
+  purchases: {
+    title: "Purchases",
+    description: "Track supplier orders and the stock expected into your business.",
+    amountLabel: "Total",
+  },
+  payments: {
+    title: "Payments",
+    description: "Review money received from customers and paid to vendors.",
+    amountLabel: "Amount",
+  },
+};
+
+function statusTone(status: string): string {
+  if (["Paid", "Completed", "Received", "Active", "In stock"].includes(status)) {
+    return "bg-success/10 text-success";
+  }
+  if (["Overdue", "Failed", "Out of stock"].includes(status)) {
+    return "bg-destructive/10 text-destructive";
+  }
+  if (["Low stock"].includes(status)) return "bg-warning/10 text-warning";
+  return "bg-muted text-muted-foreground";
+}
+
+export interface ModuleListCrud {
+  onAdd: () => void;
+  onView?: (id: string) => void;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string, label: string) => void;
+  addLabel: string;
+}
+
+export function ModuleListPage({
+  module,
+  data,
+  crud,
+}: {
+  module: WorkspaceModuleKey;
+  data: WorkspacePageData;
+  crud?: ModuleListCrud;
+}) {
+  const copy = moduleCopy[module];
+
+  return (
+    <AppShell>
+      <div className="space-y-7">
+        <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">
+              Business records
+            </p>
+            <h1 className="mt-2 text-[29px] font-semibold tracking-[-0.045em] sm:text-[34px]">
+              {copy.title}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              {copy.description}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {crud && (
+              <button
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                onClick={crud.onAdd}
+                type="button"
+              >
+                <CirclePlus aria-hidden="true" size={16} />
+                {crud.addLabel}
+              </button>
+            )}
+            <span className="inline-flex w-fit items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-[11px] font-medium text-muted-foreground shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-success" />
+              Connected API
+            </span>
+          </div>
+        </section>
+
+        <section aria-label={`${copy.title} overview`} className="grid gap-3 sm:grid-cols-3">
+          <MetricCard
+            icon={ListChecks}
+            label="Records"
+            value={String(data.total)}
+            detail="Loaded from your API"
+          />
+          <MetricCard
+            icon={CirclePlus}
+            label="Currency"
+            value={getConfiguredCurrency()}
+            detail="Business currency"
+          />
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
+            <div>
+              <h2 className="text-[13px] font-semibold">{copy.title} list</h2>
+              <p className="mt-1 text-[11px] text-muted-foreground">{data.total} records</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <ArrowUpRight aria-hidden="true" size={13} /> Amounts shown in{" "}
+              {getConfiguredCurrency()}
+            </span>
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[760px] text-left">
+              <thead className="bg-muted/45">
+                <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                  <th className="px-6 py-3 font-semibold">Record</th>
+                  <th className="px-4 py-3 font-semibold">Reference</th>
+                  <th className="px-4 py-3 font-semibold">Latest activity</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-6 py-3 text-right font-semibold">
+                    {copy.amountLabel} · {getConfiguredCurrency()}
+                  </th>
+                  {crud && (crud.onEdit || crud.onDelete || crud.onView) && (
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {data.rows.map((row) => (
+                  <tr className="transition hover:bg-muted/35" key={row.id}>
+                    <td className="px-6 py-4">
+                      <p className="text-[12px] font-semibold">{row.primary}</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">{row.secondary}</p>
+                    </td>
+                    <td className="px-4 py-4 text-[11px] text-muted-foreground">{row.reference}</td>
+                    <td className="px-4 py-4 text-[11px] text-muted-foreground">{row.activity}</td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusTone(row.status)}`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right text-[12px] font-semibold tabular-nums">
+                      {formatAmount(row.amount)}
+                    </td>
+                    {crud && (crud.onEdit || crud.onDelete || crud.onView) && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          {crud.onView && (
+                            <button
+                              aria-label={`View ${row.primary}`}
+                              className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                              onClick={() => crud.onView?.(row.id)}
+                              type="button"
+                            >
+                              <Eye size={14} />
+                            </button>
+                          )}
+                          {crud.onEdit && crud.onDelete && (
+                            <>
+                              <button
+                                aria-label={`Edit ${row.primary}`}
+                                className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                                onClick={() => crud.onEdit?.(row.id)}
+                                type="button"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                aria-label={`Delete ${row.primary}`}
+                                className="rounded-lg p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => crud.onDelete?.(row.id, row.primary)}
+                                type="button"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="divide-y divide-border/60 md:hidden">
+            {data.rows.map((row) => (
+              <article className="space-y-3 px-5 py-4" key={row.id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-semibold">{row.primary}</p>
+                    <p className="mt-1 truncate text-[10px] text-muted-foreground">
+                      {row.secondary}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusTone(row.status)}`}
+                  >
+                    {row.status}
+                  </span>
+                </div>
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">
+                      {row.reference} · {row.activity}
+                    </p>
+                    <p className="mt-1 text-[10px] text-muted-foreground">{copy.amountLabel}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[12px] font-semibold tabular-nums">
+                      {formatAmount(row.amount)}
+                    </p>
+                    {crud && (crud.onEdit || crud.onDelete || crud.onView) && (
+                      <div className="flex items-center gap-1">
+                        {crud.onView && (
+                          <button
+                            aria-label={`View ${row.primary}`}
+                            className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                            onClick={() => crud.onView?.(row.id)}
+                            type="button"
+                          >
+                            <Eye size={14} />
+                          </button>
+                        )}
+                        {crud.onEdit && crud.onDelete && (
+                          <>
+                            <button
+                              aria-label={`Edit ${row.primary}`}
+                              className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                              onClick={() => crud.onEdit?.(row.id)}
+                              type="button"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              aria-label={`Delete ${row.primary}`}
+                              className="rounded-lg p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => crud.onDelete?.(row.id, row.primary)}
+                              type="button"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {data.rows.length === 0 && (
+            <div className="px-6 py-14 text-center">
+              <p className="text-sm font-semibold">Nothing here yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                New records will appear here once you add them.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
+}
+
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  detail,
+}: {
+  icon: typeof ListChecks;
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <article className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[10px] text-muted-foreground">{label}</p>
+        <p className="mt-0.5 truncate text-[14px] font-semibold">{value}</p>
+        <p className="mt-0.5 text-[9px] text-muted-foreground">{detail}</p>
+      </div>
+    </article>
+  );
+}
