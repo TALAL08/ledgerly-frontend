@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { DocumentsPage, type DocumentViewData } from "@/components/workspace/documents-page";
 import { createPageHead } from "@/lib/page-head";
+import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { requireSession } from "@/services/auth/authSession";
 import { productService } from "@/services/product/productService";
 import { purchaseService } from "@/services/purchase/purchaseService";
@@ -67,12 +68,12 @@ function PurchasesRoute() {
         remainingLabel: "Payable",
         showReceive: true,
         fetchParties: async () => {
-          const result = await vendorService.getAll({});
-          return result.items.map((vendor) => ({ id: vendor.id, name: vendor.name }));
+          const records = await fetchAllPages((params) => vendorService.getAll(params));
+          return records.map((vendor) => ({ id: vendor.id, name: vendor.name }));
         },
         fetchProducts: async () => {
-          const result = await productService.getAll({});
-          return result.items.map((product) => ({
+          const records = await fetchAllPages((params) => productService.getAll(params));
+          return records.map((product) => ({
             id: product.id,
             name: product.name,
             unitPrice: product.unitPrice,

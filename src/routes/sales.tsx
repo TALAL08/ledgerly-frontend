@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { DocumentsPage, type DocumentViewData } from "@/components/workspace/documents-page";
 import { createPageHead } from "@/lib/page-head";
+import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { requireSession } from "@/services/auth/authSession";
 import { customerService } from "@/services/customer/customerService";
 import { productService } from "@/services/product/productService";
@@ -67,12 +68,12 @@ function SalesRoute() {
         remainingLabel: "Receivable",
         showReceive: false,
         fetchParties: async () => {
-          const result = await customerService.getAll({});
-          return result.items.map((customer) => ({ id: customer.id, name: customer.name }));
+          const records = await fetchAllPages((params) => customerService.getAll(params));
+          return records.map((customer) => ({ id: customer.id, name: customer.name }));
         },
         fetchProducts: async () => {
-          const result = await productService.getAll({});
-          return result.items.map((product) => ({
+          const records = await fetchAllPages((params) => productService.getAll(params));
+          return records.map((product) => ({
             id: product.id,
             name: product.name,
             unitPrice: product.unitPrice,

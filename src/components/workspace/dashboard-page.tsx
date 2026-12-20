@@ -6,14 +6,20 @@ import {
   CreditCard,
   Package,
   ReceiptText,
+  RefreshCw,
   ShoppingCart,
   Wallet,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
-import type { DashboardActivityDto, DashboardSummaryDto } from "@/types/common.types";
+import type {
+  DashboardActivityDto,
+  DashboardReceivableDto,
+  DashboardSummaryDto,
+} from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
 
 const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -34,7 +40,26 @@ function activityPath(activity: DashboardActivityDto): "/sales" | "/purchases" |
   return "/payments";
 }
 
-export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
+const RECEIVABLES_PREVIEW = 10;
+
+function formatUpdatedAt(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+export function DashboardPage({
+  summary,
+  onRefresh,
+  refreshing = false,
+}: {
+  summary: DashboardSummaryDto;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
+  const salesUp = summary.salesChangePercent >= 0;
+  const updatedAt = formatUpdatedAt(summary.generatedAt);
   const maxSales = Math.max(...summary.weeklySalesAmount, 1);
   const chartData = summary.weeklySalesAmount.map((amount, index) => ({
     amount,
@@ -87,6 +112,28 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
               Your sales, stock, and cash flow at a glance.
             </p>
           </div>
+          {onRefresh && (
+            <div className="flex items-center gap-3">
+              {updatedAt && (
+                <span className="text-[11px] text-muted-foreground" aria-live="polite">
+                  {refreshing ? "Refreshing…" : `Updated ${updatedAt}`}
+                </span>
+              )}
+              <button
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold shadow-sm transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={refreshing}
+                onClick={onRefresh}
+                type="button"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={refreshing ? "animate-spin" : undefined}
+                  size={15}
+                />
+                Refresh
+              </button>
+            </div>
+          )}
         </section>
 
         <section aria-label="Business metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -115,7 +162,11 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
                 <p className="mt-4 text-[24px] font-semibold tracking-[-0.04em]">{metric.value}</p>
                 <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   {index === 0 ? (
-                    <ArrowUpRight aria-hidden="true" className="text-success" size={14} />
+                    salesUp ? (
+                      <ArrowUpRight aria-hidden="true" className="text-success" size={14} />
+                    ) : (
+                      <ArrowDownRight aria-hidden="true" className="text-destructive" size={14} />
+                    )
                   ) : index === 3 ? (
                     <ArrowDownRight aria-hidden="true" className="text-warning" size={14} />
                   ) : null}
@@ -158,8 +209,14 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
             </div>
             <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
               <span>Sales trend</span>
-              <span className="inline-flex items-center gap-1 font-medium text-success">
-                <ArrowUpRight aria-hidden="true" size={14} />{" "}
+              <span
+                className={`inline-flex items-center gap-1 font-medium ${salesUp ? "text-success" : "text-destructive"}`}
+              >
+                {salesUp ? (
+                  <ArrowUpRight aria-hidden="true" size={14} />
+                ) : (
+                  <ArrowDownRight aria-hidden="true" size={14} />
+                )}{" "}
                 {summary.salesChangePercent.toFixed(1)}% this month
               </span>
             </div>
@@ -217,6 +274,12 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
             </div>
           </article>
         </section>
+
+        <ReceivablesList
+          count={summary.receivableCustomerCount}
+          customers={summary.topReceivables}
+          total={summary.outstandingReceivables}
+        />
 
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
@@ -282,6 +345,91 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+function ReceivablesList({
+  customers,
+  count,
+  total,
+}: {
+  customers: DashboardReceivableDto[];
+  count: number;
+  total: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? customers : customers.slice(0, RECEIVABLES_PREVIEW);
+  const largest = customers[0]?.balance ?? 0;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
+        <div>
+          <h2 className="text-[13px] font-semibold">Customers with receivables</h2>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {count === 0
+              ? "No customer owes you money right now"
+              : `${count} ${count === 1 ? "customer owes" : "customers owe"} ${formatAmount(total)} · largest first`}
+          </p>
+        </div>
+        <Link className="text-[11px] font-semibold text-primary hover:underline" to="/customers">
+          View customers
+        </Link>
+      </div>
+
+      {count > 0 && (
+        <ol className="divide-y divide-border/60">
+          {shown.map((customer, index) => (
+            <li
+              className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:grid-cols-[28px_minmax(0,1fr)_minmax(120px,0.6fr)_auto] sm:px-6"
+              key={customer.id}
+            >
+              <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[12px] font-medium">{customer.name}</p>
+                {customer.company && (
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                    {customer.company}
+                  </p>
+                )}
+              </div>
+              <div aria-hidden="true" className="hidden h-1.5 rounded-full bg-muted sm:block">
+                <div
+                  className="h-full rounded-full bg-warning/70"
+                  style={{
+                    width: `${largest > 0 ? Math.max((customer.balance / largest) * 100, 2) : 0}%`,
+                  }}
+                />
+              </div>
+              <span className="text-right text-[12px] font-semibold tabular-nums">
+                {formatAmount(customer.balance)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {customers.length > RECEIVABLES_PREVIEW && (
+        <div className="flex items-center justify-between gap-3 border-t border-border/70 px-5 py-3 sm:px-6">
+          <span className="text-[11px] text-muted-foreground">
+            {expanded
+              ? count > customers.length
+                ? `Showing the ${customers.length} largest of ${count}`
+                : `Showing all ${count}`
+              : `Showing ${RECEIVABLES_PREVIEW} of ${count}`}
+          </span>
+          <button
+            className="text-[11px] font-semibold text-primary hover:underline"
+            onClick={() => setExpanded((value) => !value)}
+            type="button"
+          >
+            {expanded ? "Show less" : `Show ${count > customers.length ? "more" : "all"}`}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

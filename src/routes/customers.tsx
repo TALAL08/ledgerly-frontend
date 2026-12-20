@@ -14,19 +14,19 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/workspace/record-form";
+import { LIST_PAGE_SIZE, useListState } from "@/hooks/use-list-state";
 import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 import { customerService } from "@/services/customer/customerService";
 import { formatShortDate } from "@/utils/format";
-import type { ListParams } from "@/types/common.types";
 import type { CustomerCreateRequest, CustomerDto } from "@/types/customer.types";
 
 export const Route = createFileRoute("/customers")({
   beforeLoad: () => requireSession("/customers"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({
-      queryKey: ["customers", "list"],
-      queryFn: () => customerService.getAll({}),
+      queryKey: ["customers", "list", { page: 1, pageSize: LIST_PAGE_SIZE }],
+      queryFn: () => customerService.getAll({ page: 1, pageSize: LIST_PAGE_SIZE }),
     }),
   pendingMs: 300,
   pendingMinMs: 200,
@@ -77,10 +77,10 @@ function validateCustomer(values: CustomerFormValues): CustomerErrors {
 
 function CustomersRoute() {
   const queryClient = useQueryClient();
-  const [listParams] = useState<ListParams>({});
+  const list = useListState();
   const { data } = useSuspenseQuery({
-    queryKey: ["customers", "list", listParams],
-    queryFn: () => customerService.getAll(listParams),
+    queryKey: ["customers", "list", list.params],
+    queryFn: () => customerService.getAll(list.params),
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -95,6 +95,7 @@ function CustomersRoute() {
     onSuccess: async () => {
       setFormOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 
@@ -103,6 +104,7 @@ function CustomersRoute() {
     onSuccess: async () => {
       deleteState.close();
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 
@@ -155,6 +157,12 @@ function CustomersRoute() {
   return (
     <>
       <ModuleListPage
+        search={{
+          value: list.search,
+          onChange: list.setSearch,
+          placeholder: "Search customers by name, area or phone",
+        }}
+        pagination={{ page: list.page, pageSize: list.pageSize, onPageChange: list.setPage }}
         crud={{
           addLabel: "Add customer",
           onAdd: openAdd,
@@ -165,8 +173,9 @@ function CustomersRoute() {
           total: data.total,
           rows: data.items.map((customer) => ({
             id: customer.id,
-            primary: customer.company || customer.name,
-            secondary: customer.name,
+            // Name first; the Company field holds the customer's area or firm, shown underneath.
+            primary: customer.name,
+            secondary: customer.company ?? "",
             reference: customer.phone ?? "—",
             activity: customer.lastActivityAt
               ? `Last order ${formatShortDate(customer.lastActivityAt)}`

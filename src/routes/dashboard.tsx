@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
@@ -23,6 +24,12 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardRoute() {
-  const { data: summary } = useSuspenseQuery(dashboardQueryOptions());
-  return <DashboardPage summary={summary} />;
+  const { data: summary, refetch, isFetching } = useSuspenseQuery(dashboardQueryOptions());
+
+  const refresh = async () => {
+    const result = await refetch();
+    if (result.isError) toast.error("Couldn't refresh the dashboard. Please try again.");
+  };
+
+  return <DashboardPage onRefresh={refresh} refreshing={isFetching} summary={summary} />;
 }

@@ -7,6 +7,7 @@ import { paymentService } from "@/services/payment/paymentService";
 import { productService } from "@/services/product/productService";
 import { purchaseService } from "@/services/purchase/purchaseService";
 import { reportService } from "@/services/reports/reportService";
+import type { ListParams } from "@/types/common.types";
 import type { TransactionReportType } from "@/types/report.types";
 import { settingsService } from "@/services/settings/settingsService";
 import { salesService } from "@/services/sales/salesService";
@@ -71,10 +72,10 @@ export const settingsQueryOptions = () =>
     staleTime,
   });
 
-export const auditPageQueryOptions = () =>
+export const auditPageQueryOptions = (params: ListParams = { page: 1, pageSize: 20 }) =>
   queryOptions({
-    queryKey: ["audit-logs", "page"],
-    queryFn: () => auditService.getAll(),
+    queryKey: ["audit-logs", "page", params],
+    queryFn: () => auditService.getAll(params),
     staleTime,
   });
 

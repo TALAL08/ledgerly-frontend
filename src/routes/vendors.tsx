@@ -14,19 +14,19 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/workspace/record-form";
+import { LIST_PAGE_SIZE, useListState } from "@/hooks/use-list-state";
 import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 import { vendorService } from "@/services/vendor/vendorService";
 import { formatShortDate } from "@/utils/format";
-import type { ListParams } from "@/types/common.types";
 import type { VendorCreateRequest, VendorDto } from "@/types/vendor.types";
 
 export const Route = createFileRoute("/vendors")({
   beforeLoad: () => requireSession("/vendors"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({
-      queryKey: ["vendors", "list"],
-      queryFn: () => vendorService.getAll({}),
+      queryKey: ["vendors", "list", { page: 1, pageSize: LIST_PAGE_SIZE }],
+      queryFn: () => vendorService.getAll({ page: 1, pageSize: LIST_PAGE_SIZE }),
     }),
   pendingMs: 300,
   pendingMinMs: 200,
@@ -77,10 +77,10 @@ function validateVendor(values: VendorFormValues): VendorErrors {
 
 function VendorsRoute() {
   const queryClient = useQueryClient();
-  const [listParams] = useState<ListParams>({});
+  const list = useListState();
   const { data } = useSuspenseQuery({
-    queryKey: ["vendors", "list", listParams],
-    queryFn: () => vendorService.getAll(listParams),
+    queryKey: ["vendors", "list", list.params],
+    queryFn: () => vendorService.getAll(list.params),
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -95,6 +95,7 @@ function VendorsRoute() {
     onSuccess: async () => {
       setFormOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 
@@ -103,6 +104,7 @@ function VendorsRoute() {
     onSuccess: async () => {
       deleteState.close();
       await queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 
@@ -154,6 +156,12 @@ function VendorsRoute() {
   return (
     <>
       <ModuleListPage
+        search={{
+          value: list.search,
+          onChange: list.setSearch,
+          placeholder: "Search vendors by name, company or phone",
+        }}
+        pagination={{ page: list.page, pageSize: list.pageSize, onPageChange: list.setPage }}
         crud={{
           addLabel: "Add vendor",
           onAdd: openAdd,

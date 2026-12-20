@@ -17,11 +17,16 @@ export interface WorkspaceListRow {
   activity: string;
   status: string;
   amount: number;
+  /** Shown in an extra column when the list sets `partyColumn`. */
+  party?: string;
+  partyDetail?: string | undefined;
 }
 
 export interface WorkspacePageData {
   total: number;
   rows: WorkspaceListRow[];
+  /** Header of an optional customer/vendor column, e.g. on Payments. */
+  partyColumn?: string;
 }
 
 export interface DashboardActivityDto {
@@ -44,6 +49,17 @@ export interface DashboardSummaryDto {
   weeklySales: number[];
   weeklySalesAmount: number[];
   recentActivity: DashboardActivityDto[];
+  /** How many customers owe money; topReceivables holds at most the 50 largest. */
+  receivableCustomerCount: number;
+  topReceivables: DashboardReceivableDto[];
+  generatedAt: string;
+}
+
+export interface DashboardReceivableDto {
+  id: string;
+  name: string;
+  company: string | null;
+  balance: number;
 }
 
 export interface BusinessSettingsDto {

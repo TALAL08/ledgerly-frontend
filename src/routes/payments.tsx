@@ -20,7 +20,9 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/workspace/record-form";
+import { LIST_PAGE_SIZE, useListState } from "@/hooks/use-list-state";
 import { createPageHead } from "@/lib/page-head";
+import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { requireSession } from "@/services/auth/authSession";
 import { paymentService } from "@/services/payment/paymentService";
 import { customerService } from "@/services/customer/customerService";
@@ -34,17 +36,11 @@ export const Route = createFileRoute("/payments")({
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData({
-        queryKey: ["payments", "list", paymentListParams],
-        queryFn: () => paymentService.getAll(paymentListParams),
+        queryKey: ["payments", "list", firstPaymentPage],
+        queryFn: () => paymentService.getAll(firstPaymentPage),
       }),
-      context.queryClient.ensureQueryData({
-        queryKey: ["customers", "list"],
-        queryFn: () => customerService.getAll({}),
-      }),
-      context.queryClient.ensureQueryData({
-        queryKey: ["vendors", "list"],
-        queryFn: () => vendorService.getAll({}),
-      }),
+      context.queryClient.ensureQueryData(allCustomersQuery),
+      context.queryClient.ensureQueryData(allVendorsQuery),
     ]),
   pendingMs: 300,
   pendingMinMs: 200,
@@ -56,7 +52,18 @@ export const Route = createFileRoute("/payments")({
 });
 
 // Newest first, so a payment just taken on an order or recorded here is always on the first page.
-const paymentListParams: ListParams = { sortOrder: "desc", pageSize: 100 };
+const paymentSort: ListParams = { sortOrder: "desc" };
+const firstPaymentPage: ListParams = { ...paymentSort, page: 1, pageSize: LIST_PAGE_SIZE };
+
+// The payment form must offer every customer and vendor, not just the first page.
+const allCustomersQuery = {
+  queryKey: ["customers", "all"],
+  queryFn: () => fetchAllPages((params) => customerService.getAll(params)),
+};
+const allVendorsQuery = {
+  queryKey: ["vendors", "all"],
+  queryFn: () => fetchAllPages((params) => vendorService.getAll(params)),
+};
 
 const methods = ["Bank transfer", "Card", "Cash", "Cheque"] as const;
 
@@ -100,19 +107,13 @@ function validatePayment(values: PaymentValues): PaymentErrors {
 
 function PaymentsRoute() {
   const queryClient = useQueryClient();
-  const [listParams] = useState<ListParams>(paymentListParams);
+  const list = useListState(paymentSort);
   const { data } = useSuspenseQuery({
-    queryKey: ["payments", "list", listParams],
-    queryFn: () => paymentService.getAll(listParams),
+    queryKey: ["payments", "list", list.params],
+    queryFn: () => paymentService.getAll(list.params),
   });
-  const { data: customers } = useSuspenseQuery({
-    queryKey: ["customers", "list", {}],
-    queryFn: () => customerService.getAll({}),
-  });
-  const { data: vendors } = useSuspenseQuery({
-    queryKey: ["vendors", "list", {}],
-    queryFn: () => vendorService.getAll({}),
-  });
+  const { data: customers } = useSuspenseQuery(allCustomersQuery);
+  const { data: vendors } = useSuspenseQuery(allVendorsQuery);
 
   const [formOpen, setFormOpen] = useState(false);
   const [values, setValues] = useState({
@@ -168,7 +169,7 @@ function PaymentsRoute() {
     };
   }
 
-  const parties = values.partyType === "Customer" ? customers.items : vendors.items;
+  const parties = values.partyType === "Customer" ? customers : vendors;
 
   function submit() {
     const nextErrors = validatePayment(values);
@@ -186,6 +187,12 @@ function PaymentsRoute() {
   return (
     <>
       <ModuleListPage
+        search={{
+          value: list.search,
+          onChange: list.setSearch,
+          placeholder: "Search by customer or vendor name, or reference",
+        }}
+        pagination={{ page: list.page, pageSize: list.pageSize, onPageChange: list.setPage }}
         crud={{
           addLabel: "Record payment",
           onAdd: openAdd,
@@ -193,11 +200,15 @@ function PaymentsRoute() {
         }}
         data={{
           total: data.total,
+          partyColumn: "Customer",
           rows: data.items.map((payment) => ({
             id: payment.id,
             primary: payment.reference,
-            secondary: payment.partyName,
-            reference: `${payment.partyType} · ${payment.method} · ${appliedSummary(payment)}`,
+            secondary: payment.method,
+            party: payment.partyName,
+            // Payments to vendors are listed here too; label them so they aren't read as customers.
+            partyDetail: payment.partyType === "Vendor" ? "Vendor" : undefined,
+            reference: appliedSummary(payment),
             activity: formatShortDate(payment.paymentDate),
             status: payment.status,
             amount: payment.amount,
@@ -306,7 +317,7 @@ function PaymentsRoute() {
             <option value="">Choose a {values.partyType.toLowerCase()}…</option>
             {parties.map((party) => (
               <option key={party.id} value={party.id}>
-                {party.company || party.name}
+                {party.company ? `${party.name} · ${party.company}` : party.name}
               </option>
             ))}
           </SelectInput>

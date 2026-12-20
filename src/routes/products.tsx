@@ -13,18 +13,18 @@ import {
   RecordFormDialog,
   TextInput,
 } from "@/components/workspace/record-form";
+import { LIST_PAGE_SIZE, useListState } from "@/hooks/use-list-state";
 import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 import { productService } from "@/services/product/productService";
-import type { ListParams } from "@/types/common.types";
 import type { ProductCreateRequest, ProductDto } from "@/types/product.types";
 
 export const Route = createFileRoute("/products")({
   beforeLoad: () => requireSession("/products"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({
-      queryKey: ["products", "list"],
-      queryFn: () => productService.getAll({}),
+      queryKey: ["products", "list", { page: 1, pageSize: LIST_PAGE_SIZE }],
+      queryFn: () => productService.getAll({ page: 1, pageSize: LIST_PAGE_SIZE }),
     }),
   pendingMs: 300,
   pendingMinMs: 200,
@@ -71,10 +71,10 @@ function toValues(product?: ProductDto): ProductFormValues {
 
 function ProductsRoute() {
   const queryClient = useQueryClient();
-  const [listParams] = useState<ListParams>({});
+  const list = useListState();
   const { data } = useSuspenseQuery({
-    queryKey: ["products", "list", listParams],
-    queryFn: () => productService.getAll(listParams),
+    queryKey: ["products", "list", list.params],
+    queryFn: () => productService.getAll(list.params),
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -150,6 +150,12 @@ function ProductsRoute() {
   return (
     <>
       <ModuleListPage
+        search={{
+          value: list.search,
+          onChange: list.setSearch,
+          placeholder: "Search products by name, SKU or category",
+        }}
+        pagination={{ page: list.page, pageSize: list.pageSize, onPageChange: list.setPage }}
         crud={{
           addLabel: "Add product",
           onAdd: openAdd,

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CirclePlus, Eye, Pencil, Printer, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 
+import { ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
 import {
@@ -11,6 +12,7 @@ import {
   invalidInputClasses,
 } from "@/components/workspace/record-form";
 import type { WorkspaceModuleKey } from "@/components/workspace/module-list-page";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { ListParams } from "@/types/common.types";
 import { formatAmount, formatShortDate } from "@/utils/format";
 
@@ -105,6 +107,9 @@ export interface DocumentsPageConfig {
 }
 
 const paymentMethods = ["Bank transfer", "Card", "Cash", "Cheque"] as const;
+// "Credit" is only for the order itself: nothing is paid now and the full amount stays owed.
+const CREDIT = "Credit";
+const orderPaymentMethods = [CREDIT, ...paymentMethods] as const;
 const pageSize = 10;
 
 const inputClasses =
@@ -139,7 +144,7 @@ function emptyValues(): DocumentFormValues {
     dueDate: "",
     discount: "",
     paidAmount: "",
-    paymentMethod: paymentMethods[0],
+    paymentMethod: CREDIT,
     weightNote: "",
     descriptionTotal: "",
     items: [newLine()],
@@ -163,13 +168,17 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const queryClient = useQueryClient();
   const deleteState = useDeleteRecord();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const [partyId, setPartyId] = useState("");
   const [status, setStatus] = useState("All");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
 
-  const listParams: ListParams = {
-    search: search.trim() || undefined,
+  // Deferred so the current rows stay on screen while a new search or filter loads.
+  const listParams: ListParams = useDeferredValue({
+    search: debouncedSearch || undefined,
+    partyId: partyId || undefined,
     status: status === "All" ? undefined : status,
     from: from || undefined,
     to: to || undefined,
@@ -177,7 +186,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
     pageSize,
     sortBy: "date",
     sortOrder: "desc",
-  };
+  });
 
   const listQuery = useSuspenseQuery({
     queryKey: [config.moduleKey, "list", listParams],
@@ -204,11 +213,12 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [payMethod, setPayMethod] = useState<string>(paymentMethods[0]);
 
+  // Used by the list's customer/vendor filter and by the form.
   const partiesQuery = useQuery({
     queryKey: [config.moduleKey, "party-options"],
     queryFn: config.fetchParties,
-    enabled: formOpen,
   });
+  const partyOptions = [...(partiesQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const productsQuery = useQuery({
     queryKey: [config.moduleKey, "product-options"],
     queryFn: config.fetchProducts,
@@ -287,7 +297,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       discount: doc.discount ? String(doc.discount) : "",
       // The form edits only this order's own payment; money applied from other payments is kept.
       paidAmount: doc.amountReceivedOnOrder ? String(doc.amountReceivedOnOrder) : "",
-      paymentMethod: doc.paymentMethod || paymentMethods[0],
+      paymentMethod: doc.paymentMethod || CREDIT,
       weightNote: doc.weightNote,
       descriptionTotal: doc.items.length === 0 ? String(doc.total) : "",
       items: doc.items.map((item) => ({
@@ -307,7 +317,8 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const discount = Number(values.discount) || 0;
   const grandTotal =
     (descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : itemsTotal) - discount;
-  const paidAmount = Number(values.paidAmount) || 0;
+  const isCredit = values.paymentMethod === CREDIT;
+  const paidAmount = isCredit ? 0 : Number(values.paidAmount) || 0;
   const editingDoc = editingId ? rows.find((row) => row.id === editingId) : undefined;
   // Payments recorded on the invoice or applied from Payment Records stay applied when editing.
   const otherApplied = editingDoc
@@ -368,7 +379,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       issueDate: values.issueDate,
       dueDate: values.dueDate || undefined,
       discount: Number(values.discount) || 0,
-      paidAmount: Number(values.paidAmount) || 0,
+      paidAmount: isCredit ? 0 : Number(values.paidAmount) || 0,
       paymentMethod: values.paymentMethod,
       weightNote: values.weightNote.trim(),
       totalAmount: descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : undefined,
@@ -401,71 +412,88 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
           </button>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm md:flex-row md:items-end">
-          <div className="flex-1">
-            <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-search">
-              Search
-            </label>
-            <input
-              className={inputClasses}
-              id="doc-search"
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              placeholder={`Search by number, ${config.partyLabel.toLowerCase()}, or description`}
-              value={search}
-            />
-          </div>
-          <div className="md:w-44">
-            <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-status">
-              Status
-            </label>
-            <select
-              className={inputClasses}
-              id="doc-status"
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPage(1);
-              }}
-              value={status}
-            >
-              {["All", "Paid", "Partially Paid", "Unpaid", "Overdue"].map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="md:w-40">
-            <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-from">
-              From
-            </label>
-            <input
-              className={inputClasses}
-              id="doc-from"
-              onChange={(event) => {
-                setFrom(event.target.value);
-                setPage(1);
-              }}
-              type="date"
-              value={from}
-            />
-          </div>
-          <div className="md:w-40">
-            <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-to">
-              To
-            </label>
-            <input
-              className={inputClasses}
-              id="doc-to"
-              onChange={(event) => {
-                setTo(event.target.value);
-                setPage(1);
-              }}
-              type="date"
-              value={to}
-            />
+        <section className="space-y-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+          <ListSearchInput
+            id="doc-search"
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder={`Search by number, ${config.partyLabel.toLowerCase()} name, or description`}
+            value={search}
+          />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-party">
+                {config.partyLabel}
+              </label>
+              <select
+                className={inputClasses}
+                id="doc-party"
+                onChange={(event) => {
+                  setPartyId(event.target.value);
+                  setPage(1);
+                }}
+                value={partyId}
+              >
+                <option value="">All {config.partyLabel.toLowerCase()}s</option>
+                {partyOptions.map((party) => (
+                  <option key={party.id} value={party.id}>
+                    {party.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-status">
+                Status
+              </label>
+              <select
+                className={inputClasses}
+                id="doc-status"
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setPage(1);
+                }}
+                value={status}
+              >
+                {["All", "Paid", "Partially Paid", "Unpaid", "Overdue"].map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-from">
+                From
+              </label>
+              <input
+                className={inputClasses}
+                id="doc-from"
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                  setPage(1);
+                }}
+                type="date"
+                value={from}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-to">
+                To
+              </label>
+              <input
+                className={inputClasses}
+                id="doc-to"
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  setPage(1);
+                }}
+                type="date"
+                value={to}
+              />
+            </div>
           </div>
         </section>
 
@@ -907,12 +935,19 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                   <select
                     className={inputClasses}
                     id="doc-method"
-                    onChange={(event) =>
-                      setValues((v) => ({ ...v, paymentMethod: event.target.value }))
-                    }
+                    onChange={(event) => {
+                      const method = event.target.value;
+                      setValues((v) => ({
+                        ...v,
+                        paymentMethod: method,
+                        paidAmount: method === CREDIT ? "" : v.paidAmount,
+                      }));
+                      if (method === CREDIT)
+                        setFieldErrors(({ paidAmount: _cleared, ...rest }) => rest);
+                    }}
                     value={values.paymentMethod}
                   >
-                    {paymentMethods.map((method) => (
+                    {orderPaymentMethods.map((method) => (
                       <option key={method} value={method}>
                         {method}
                       </option>
@@ -1186,15 +1221,18 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                 </Field>
                 <Field
                   hint={
-                    otherApplied > 0
-                      ? `This order's own payment. ${formatAmount(otherApplied)} from other payments stays applied.`
-                      : "Optional — supports partial payment."
+                    isCredit
+                      ? `Credit — the full amount is added to the ${config.partyLabel.toLowerCase()}'s balance.`
+                      : otherApplied > 0
+                        ? `This order's own payment. ${formatAmount(otherApplied)} from other payments stays applied.`
+                        : "Optional — supports partial payment."
                   }
                   id="doc-paid"
                   label={config.moduleKey === "sales" ? "Amount received" : "Amount paid"}
                 >
                   <input
-                    className={`${inputClasses} ${fieldErrors.paidAmount ? invalidInputClasses : ""}`}
+                    className={`${inputClasses} ${fieldErrors.paidAmount ? invalidInputClasses : ""} disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground`}
+                    disabled={isCredit}
                     id="doc-paid"
                     min="0"
                     onChange={(event) => {
@@ -1203,7 +1241,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                     }}
                     step="0.01"
                     type="number"
-                    value={values.paidAmount}
+                    value={isCredit ? "0" : values.paidAmount}
                   />
                   <FormFieldError
                     id="doc-paid-error"

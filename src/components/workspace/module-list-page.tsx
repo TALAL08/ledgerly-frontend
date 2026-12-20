@@ -1,6 +1,7 @@
 import { ArrowUpRight, CirclePlus, Eye, ListChecks, Pencil, Trash2 } from "lucide-react";
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
 
+import { ListPagination, ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
 import type { WorkspacePageData } from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
@@ -63,14 +64,30 @@ export interface ModuleListCrud {
   addLabel: string;
 }
 
+export interface ModuleListSearch {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
+
+export interface ModuleListPagination {
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+}
+
 export function ModuleListPage({
   module,
   data,
   crud,
+  search,
+  pagination,
 }: {
   module: WorkspaceModuleKey;
   data: WorkspacePageData;
   crud?: ModuleListCrud;
+  search?: ModuleListSearch;
+  pagination?: ModuleListPagination;
 }) {
   const copy = moduleCopy[module];
 
@@ -118,6 +135,17 @@ export function ModuleListPage({
           />
         </section>
 
+        {search && (
+          <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+            <ListSearchInput
+              id={`${module}-search`}
+              onChange={search.onChange}
+              placeholder={search.placeholder}
+              value={search.value}
+            />
+          </section>
+        )}
+
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
             <div>
@@ -135,6 +163,9 @@ export function ModuleListPage({
               <thead className="bg-muted/45">
                 <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                   <th className="px-6 py-3 font-semibold">Record</th>
+                  {data.partyColumn && (
+                    <th className="px-4 py-3 font-semibold">{data.partyColumn}</th>
+                  )}
                   <th className="px-4 py-3 font-semibold">Reference</th>
                   <th className="px-4 py-3 font-semibold">Latest activity</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
@@ -153,6 +184,16 @@ export function ModuleListPage({
                       <p className="text-[12px] font-semibold">{row.primary}</p>
                       <p className="mt-1 text-[10px] text-muted-foreground">{row.secondary}</p>
                     </td>
+                    {data.partyColumn && (
+                      <td className="px-4 py-4">
+                        <p className="text-[12px] font-medium">{row.party || "—"}</p>
+                        {row.partyDetail && (
+                          <p className="mt-1 text-[10px] text-muted-foreground">
+                            {row.partyDetail}
+                          </p>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-4 text-[11px] text-muted-foreground">{row.reference}</td>
                     <td className="px-4 py-4 text-[11px] text-muted-foreground">{row.activity}</td>
                     <td className="px-4 py-4">
@@ -213,6 +254,9 @@ export function ModuleListPage({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-[12px] font-semibold">{row.primary}</p>
+                    {data.partyColumn && row.party && (
+                      <p className="mt-1 truncate text-[11px] font-medium">{row.party}</p>
+                    )}
                     <p className="mt-1 truncate text-[10px] text-muted-foreground">
                       {row.secondary}
                     </p>
@@ -274,13 +318,30 @@ export function ModuleListPage({
             ))}
           </div>
 
-          {data.rows.length === 0 && (
-            <div className="px-6 py-14 text-center">
-              <p className="text-sm font-semibold">Nothing here yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                New records will appear here once you add them.
-              </p>
-            </div>
+          {data.rows.length === 0 &&
+            (search?.value.trim() ? (
+              <div className="px-6 py-14 text-center">
+                <p className="text-sm font-semibold">No matches</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Nothing matches “{search.value.trim()}”. Try another name.
+                </p>
+              </div>
+            ) : (
+              <div className="px-6 py-14 text-center">
+                <p className="text-sm font-semibold">Nothing here yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  New records will appear here once you add them.
+                </p>
+              </div>
+            ))}
+
+          {pagination && data.total > pagination.pageSize && (
+            <ListPagination
+              onPageChange={pagination.onPageChange}
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              total={data.total}
+            />
           )}
         </section>
       </div>

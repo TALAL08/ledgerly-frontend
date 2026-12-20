@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { CircleAlert, CircleCheck, UserPlus } from "lucide-react";
 
+import { ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { createPageHead } from "@/lib/page-head";
@@ -43,6 +44,15 @@ const inputClass =
 function UsersRoute() {
   const queryClient = useQueryClient();
   const { data: users } = useSuspenseQuery(usersListQueryOptions());
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const shownUsers = term
+    ? users.filter((user) =>
+        [user.displayName, user.username, user.email].some((value) =>
+          value?.toLowerCase().includes(term),
+        ),
+      )
+    : users;
   const [form, setForm] = useState<CreateUserRequest>(emptyForm);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [localError, setLocalError] = useState("");
@@ -216,10 +226,26 @@ function UsersRoute() {
           <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <div className="border-b border-border/70 px-5 py-4 sm:px-6">
               <h2 className="text-[13px] font-semibold">All users</h2>
-              <p className="mt-1 text-[11px] text-muted-foreground">{users.length} users</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {term ? `${shownUsers.length} of ${users.length} users` : `${users.length} users`}
+              </p>
+              <div className="mt-3">
+                <ListSearchInput
+                  id="users-search"
+                  label="Search users"
+                  onChange={setSearch}
+                  placeholder="Search by name, username or email"
+                  value={search}
+                />
+              </div>
             </div>
             <div className="divide-y divide-border/60">
-              {users.map((user) => (
+              {term && shownUsers.length === 0 && (
+                <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+                  No users match “{search.trim()}”.
+                </p>
+              )}
+              {shownUsers.map((user) => (
                 <article
                   className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 sm:px-6"
                   key={user.id}
