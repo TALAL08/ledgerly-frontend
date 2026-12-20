@@ -192,7 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="min-w-0">
               <p className="truncate text-[13px] font-semibold">{pageTitle}</p>
               <p className="hidden text-[11px] text-muted-foreground sm:block">
-                Ledgerly workspace
+                Ledgerly
               </p>
             </div>
           </div>
@@ -210,8 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               to="/settings"
             >
               <CircleUserRound className="text-muted-foreground" size={15} />
-              <span className="hidden sm:inline">Owner workspace</span>
-              <span className="sm:hidden">Owner</span>
+              <span className="max-w-[160px] truncate">{profile?.displayName || "My account"}</span>
             </Link>
           </div>
         </header>

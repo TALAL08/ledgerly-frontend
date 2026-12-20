@@ -1,11 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CircleUserRound, Globe2, KeyRound, Wallet } from "lucide-react";
+import { CircleUserRound, Globe2, Wallet } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { createPageHead } from "@/lib/page-head";
-import { apiConfig } from "@/services/api/apiConfig";
 import { requireSession } from "@/services/auth/authSession";
 import { settingsQueryOptions, userProfileQueryOptions } from "@/services/workspace/queryOptions";
 
@@ -22,7 +21,7 @@ export const Route = createFileRoute("/settings")({
   pendingComponent: () => <div className="min-h-screen bg-background" />,
   errorComponent: RouteErrorState,
   notFoundComponent: RouteNotFoundState,
-  head: createPageHead("Settings", "Review your Ledgerly workspace and API connection settings."),
+  head: createPageHead("Settings", "Review your Ledgerly account and business details."),
   component: SettingsRoute,
 });
 
@@ -32,8 +31,8 @@ function SettingsRoute() {
   const sections = [
     {
       icon: CircleUserRound,
-      title: "Owner profile",
-      description: "Your personal workspace profile.",
+      title: "Your profile",
+      description: "The account you're signed in with.",
       value: profile.displayName,
       subValue: profile.email || (profile.username ? `@${profile.username}` : "No email set"),
     },
@@ -49,16 +48,7 @@ function SettingsRoute() {
       title: "Business name",
       description: "The name displayed for your business.",
       value: settings.businessName || "Not set yet",
-      subValue: "Update through your connected API",
-    },
-    {
-      icon: KeyRound,
-      title: "API connection",
-      description: "Central endpoint for all business records.",
-      value: apiConfig.baseUrl ? "Connected" : "Not connected",
-      subValue: apiConfig.baseUrl
-        ? apiConfig.baseUrl
-        : "Set VITE_API_BASE_URL when your ASP.NET Core API is ready",
+      subValue: "Shown across Ledgerly",
     },
   ];
 
@@ -67,13 +57,13 @@ function SettingsRoute() {
       <div className="space-y-7">
         <section>
           <p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">
-            Workspace
+            Account
           </p>
           <h1 className="mt-2 text-[29px] font-semibold tracking-[-0.045em] sm:text-[34px]">
             Settings
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Your owner workspace details and connection status.
+            Your account and business details.
           </p>
         </section>
         <section className="grid gap-3 lg:grid-cols-2">

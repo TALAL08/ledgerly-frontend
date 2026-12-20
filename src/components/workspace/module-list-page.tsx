@@ -100,10 +100,6 @@ export function ModuleListPage({
                 {crud.addLabel}
               </button>
             )}
-            <span className="inline-flex w-fit items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-[11px] font-medium text-muted-foreground shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-success" />
-              Connected API
-            </span>
           </div>
         </section>
 
@@ -112,7 +108,7 @@ export function ModuleListPage({
             icon={ListChecks}
             label="Records"
             value={String(data.total)}
-            detail="Loaded from your API"
+            detail="Total saved"
           />
           <MetricCard
             icon={CirclePlus}

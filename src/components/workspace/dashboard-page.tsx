@@ -87,10 +87,6 @@ export function DashboardPage({ summary }: { summary: DashboardSummaryDto }) {
               Your sales, stock, and cash flow at a glance.
             </p>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs text-muted-foreground shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-success" />
-            Owner workspace
-          </div>
         </section>
 
         <section aria-label="Business metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

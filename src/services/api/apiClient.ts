@@ -132,7 +132,7 @@ export function createApiClient(config: ApiClientConfig = {}) {
       response = await fetch(createRequestUrl(baseUrl, path, params), requestInit);
     } catch (cause) {
       throw new ApiError(
-        "Unable to reach the API. Check your connection and try again.",
+        "Unable to reach Ledgerly. Check your internet connection and try again.",
         "network",
         {
           cause,

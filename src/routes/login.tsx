@@ -16,7 +16,7 @@ export const Route = createFileRoute("/login")({
       throw redirect({ to: "/dashboard" });
     }
   },
-  head: createPageHead("Sign in", "Sign in to your Ledgerly workspace."),
+  head: createPageHead("Sign in", "Sign in to Ledgerly."),
   component: LoginRoute,
 });
 
@@ -65,7 +65,7 @@ function LoginRoute() {
 
           <h1 className="mt-9 text-2xl font-semibold tracking-[-0.03em]">Sign in</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Use the account created for your workspace to reach your business records.
+            Welcome back. Sign in to continue to your business records.
           </p>
 
           {login.isError && (
@@ -133,19 +133,18 @@ function LoginRoute() {
       <div className="hidden border-l border-border/70 bg-muted/40 lg:block">
         <div className="flex h-full flex-col justify-center px-16 xl:px-24">
           <p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">
-            Ledgerly workspace
+            Ledgerly
           </p>
           <h2 className="mt-3 max-w-md text-3xl font-semibold leading-tight tracking-[-0.03em]">
             Small business, in better balance
           </h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-            Sales, purchases, customers, and stock — protected behind your owner sign-in, kept in
-            sync with your connected API.
+            Sales, purchases, customers, and stock — all in one place and always up to date.
           </p>
           <dl className="mt-9 grid max-w-md grid-cols-2 gap-4 text-center">
             {[
-              ["Real-time records", "Every screen reads live business data"],
-              ["Owner-only access", "Your records stay behind your sign-in"],
+              ["Always up to date", "See your latest numbers on every screen"],
+              ["Private and secure", "Only your team can see your records"],
             ].map(([title, detail]) => (
               <div
                 className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm"
