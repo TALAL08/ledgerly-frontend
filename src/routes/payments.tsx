@@ -200,7 +200,7 @@ function PaymentsRoute() {
         }}
         data={{
           total: data.total,
-          partyColumn: "Customer",
+          partyColumn: "Party",
           rows: data.items.map((payment) => ({
             id: payment.id,
             primary: payment.reference,
