@@ -9,7 +9,9 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { Toaster } from "@/components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { ApiError } from "../services/api/apiClient";
 
 function NotFoundComponent() {
   return (
@@ -34,11 +36,16 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
   const router = useRouter();
+  const sessionEnded = error instanceof ApiError && error.kind === "unauthorized";
   useEffect(() => {
+    if (sessionEnded) return;
+    console.error(error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, sessionEnded]);
+
+  // The session ended and the app is already redirecting to the login page.
+  if (sessionEnded) return <div className="min-h-screen bg-background" />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -106,6 +113,7 @@ function RootComponent() {
       <HeadContent />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <Toaster position="top-center" />
     </QueryClientProvider>
   );
 }

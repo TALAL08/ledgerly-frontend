@@ -1,7 +1,13 @@
 import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 
+import { ApiError } from "@/services/api/apiClient";
+
 export function RouteErrorState({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  // The session ended and the app is already redirecting to the login page.
+  if (error instanceof ApiError && error.kind === "unauthorized") {
+    return <div className="min-h-screen bg-background" />;
+  }
   const message = error instanceof Error ? error.message : "Please try again in a moment.";
 
   return (

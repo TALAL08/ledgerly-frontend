@@ -32,19 +32,30 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body" | "method"> 
   accessToken?: string;
 }
 
+type AccessTokenProvider = () => string | null | Promise<string | null>;
+
+/**
+ * Called when the API rejects a request's bearer token with 401. Resolves to a new access token
+ * to retry the request once with, or null when the session is over.
+ */
+export type UnauthorizedHandler = (rejectedToken: string) => Promise<string | null>;
+
 export interface ApiClientConfig {
   baseUrl?: string;
-  getAccessToken?: () => string | null | Promise<string | null>;
+  getAccessToken?: AccessTokenProvider;
+  /** Overrides the shared 401 handler; null disables refresh-and-retry for this client. */
+  onUnauthorized?: UnauthorizedHandler | null;
 }
 
-let tokenProvider: (() => string | null | Promise<string | null>) | undefined;
+let tokenProvider: AccessTokenProvider | undefined;
+let unauthorizedHandler: UnauthorizedHandler | undefined;
 
-export function setAccessTokenProvider(
-  provider: (() => string | null | Promise<string | null>) | undefined,
-): void {
-  // User-specific providers belong to this visitor's browser, never shared SSR module state.
-  if (typeof window === "undefined") return;
+export function setAccessTokenProvider(provider: AccessTokenProvider | undefined): void {
   tokenProvider = provider;
+}
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | undefined): void {
+  unauthorizedHandler = handler;
 }
 
 function createRequestUrl(baseUrl: string, path: string, params?: ApiQueryParams): URL {
@@ -112,32 +123,45 @@ export function createApiClient(config: ApiClientConfig = {}) {
     }
 
     const { params, body, accessToken, ...init } = options;
-    const token = accessToken ?? (await (config.getAccessToken ?? tokenProvider)?.());
-    const headers = new Headers(init.headers);
-    if (!headers.has("Accept")) headers.set("Accept", "application/json");
-    if (body !== undefined && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const url = createRequestUrl(baseUrl, path, params);
+    const serializedBody = body === undefined ? undefined : JSON.stringify(body);
 
-    const requestInit: RequestInit = {
-      ...init,
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    const send = async (token: string | null | undefined): Promise<Response> => {
+      const headers = new Headers(init.headers);
+      if (!headers.has("Accept")) headers.set("Accept", "application/json");
+      if (serializedBody !== undefined && !headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+
+      try {
+        return await fetch(url, {
+          ...init,
+          method,
+          headers,
+          ...(serializedBody === undefined ? {} : { body: serializedBody }),
+        });
+      } catch (cause) {
+        throw new ApiError(
+          "Unable to reach Ledgerly. Check your internet connection and try again.",
+          "network",
+          { cause },
+        );
+      }
     };
 
-    let response: Response;
-    try {
-      response = await fetch(createRequestUrl(baseUrl, path, params), requestInit);
-    } catch (cause) {
-      throw new ApiError(
-        "Unable to reach Ledgerly. Check your internet connection and try again.",
-        "network",
-        {
-          cause,
-        },
-      );
+    // An explicit accessToken is used as-is: no shared provider and no refresh-and-retry.
+    const usesSharedAuth = accessToken === undefined;
+    const token = usesSharedAuth ? await (config.getAccessToken ?? tokenProvider)?.() : accessToken;
+
+    let response = await send(token);
+
+    // The token was rejected (expired early, revoked, clock skew): refresh once and retry.
+    const onUnauthorized =
+      config.onUnauthorized === undefined ? unauthorizedHandler : config.onUnauthorized;
+    if (response.status === 401 && token && usesSharedAuth && onUnauthorized) {
+      const freshToken = await onUnauthorized(token);
+      if (freshToken && freshToken !== token) response = await send(freshToken);
     }
 
     const payload = await readResponseBody(response);

@@ -20,7 +20,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -69,6 +69,7 @@ const allNavigationItems = [...navigationSections, adminNavigationSection].flatM
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: profile } = useQuery(userProfileQueryOptions());
   const sections =
     profile?.role === "SystemAdmin"
@@ -81,6 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function handleSignOut() {
     await signOut();
     await navigate({ to: "/login", replace: true });
+    // Don't leave this account's data cached for whoever signs in next.
+    queryClient.clear();
   }
 
   return (
