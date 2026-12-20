@@ -206,8 +206,8 @@ function PaymentsRoute() {
             primary: payment.reference,
             secondary: payment.method,
             party: payment.partyName,
-            // Payments to vendors are listed here too; label them so they aren't read as customers.
-            partyDetail: payment.partyType === "Vendor" ? "Vendor" : undefined,
+            partyDetail: payment.partyType,
+            direction: payment.partyType === "Vendor" ? "out" : "in",
             reference: appliedSummary(payment),
             activity: formatShortDate(payment.paymentDate),
             status: payment.status,

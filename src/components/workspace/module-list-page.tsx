@@ -1,9 +1,17 @@
-import { ArrowUpRight, CirclePlus, Eye, ListChecks, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CirclePlus,
+  Eye,
+  ListChecks,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
 
 import { ListPagination, ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
-import type { WorkspacePageData } from "@/types/common.types";
+import type { WorkspaceListRow, WorkspacePageData } from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
 
 export type WorkspaceModuleKey =
@@ -187,8 +195,9 @@ export function ModuleListPage({
                     {data.partyColumn && (
                       <td className="px-4 py-4">
                         <p className="text-[12px] font-medium">{row.party || "—"}</p>
-                        {row.partyDetail && (
-                          <p className="mt-1 text-[10px] text-muted-foreground">
+                        {(row.partyDetail || row.direction) && (
+                          <p className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <DirectionBadge direction={row.direction} />
                             {row.partyDetail}
                           </p>
                         )}
@@ -203,8 +212,10 @@ export function ModuleListPage({
                         {row.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right text-[12px] font-semibold tabular-nums">
-                      {formatAmount(row.amount)}
+                    <td
+                      className={`px-6 py-4 text-right text-[12px] font-semibold tabular-nums ${amountTone(row.direction)}`}
+                    >
+                      <SignedAmount row={row} />
                     </td>
                     {crud && (crud.onEdit || crud.onDelete || crud.onView) && (
                       <td className="px-4 py-3">
@@ -255,7 +266,15 @@ export function ModuleListPage({
                   <div className="min-w-0">
                     <p className="truncate text-[12px] font-semibold">{row.primary}</p>
                     {data.partyColumn && row.party && (
-                      <p className="mt-1 truncate text-[11px] font-medium">{row.party}</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium">
+                        <span className="truncate">{row.party}</span>
+                        <DirectionBadge direction={row.direction} />
+                        {row.partyDetail && (
+                          <span className="shrink-0 text-[10px] font-normal text-muted-foreground">
+                            {row.partyDetail}
+                          </span>
+                        )}
+                      </p>
                     )}
                     <p className="mt-1 truncate text-[10px] text-muted-foreground">
                       {row.secondary}
@@ -275,8 +294,10 @@ export function ModuleListPage({
                     <p className="mt-1 text-[10px] text-muted-foreground">{copy.amountLabel}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <p className="text-[12px] font-semibold tabular-nums">
-                      {formatAmount(row.amount)}
+                    <p
+                      className={`text-[12px] font-semibold tabular-nums ${amountTone(row.direction)}`}
+                    >
+                      <SignedAmount row={row} />
                     </p>
                     {crud && (crud.onEdit || crud.onDelete || crud.onView) && (
                       <div className="flex items-center gap-1">
@@ -371,5 +392,42 @@ function MetricCard({
         <p className="mt-0.5 text-[9px] text-muted-foreground">{detail}</p>
       </div>
     </article>
+  );
+}
+
+/** "In" for money received (customer payments), "Out" for money paid (vendor payments). */
+function DirectionBadge({ direction }: { direction: WorkspaceListRow["direction"] }) {
+  if (!direction) return null;
+  const incoming = direction === "in";
+  const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${
+        incoming ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
+      }`}
+      title={incoming ? "Money received" : "Money paid"}
+    >
+      <Icon aria-hidden="true" size={10} strokeWidth={2.5} />
+      {incoming ? "In" : "Out"}
+    </span>
+  );
+}
+
+function amountTone(direction: WorkspaceListRow["direction"]): string {
+  if (direction === "in") return "text-success";
+  if (direction === "out") return "text-destructive";
+  return "";
+}
+
+function SignedAmount({ row }: { row: WorkspaceListRow }) {
+  const sign = row.direction === "in" ? "+" : row.direction === "out" ? "−" : "";
+  return (
+    <>
+      {sign && <span aria-hidden="true">{sign} </span>}
+      {formatAmount(row.amount)}
+      {row.direction && (
+        <span className="sr-only">{row.direction === "in" ? " received" : " paid"}</span>
+      )}
+    </>
   );
 }

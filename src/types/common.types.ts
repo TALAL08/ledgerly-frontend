@@ -20,6 +20,8 @@ export interface WorkspaceListRow {
   /** Shown in an extra column when the list sets `partyColumn`. */
   party?: string;
   partyDetail?: string | undefined;
+  /** Money movement for payments: "in" is received (customers), "out" is paid (vendors). */
+  direction?: "in" | "out" | undefined;
 }
 
 export interface WorkspacePageData {
