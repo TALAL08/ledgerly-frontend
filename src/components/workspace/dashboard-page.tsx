@@ -22,7 +22,20 @@ import type {
 } from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
 
-const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// Dates arrive as yyyy-mm-dd; parse them as local calendar days, not UTC midnight.
+function parseDay(iso: string): Date {
+  const [year = 0, month = 1, day = 1] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+// Older API builds send no dates: count back from today (the last bar).
+function lastSevenDays(): string[] {
+  const today = new Date();
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+}
 
 function statusClass(status: string): string {
   if (["Paid", "Completed", "Received"].includes(status)) {
@@ -61,16 +74,29 @@ export function DashboardPage({
   const salesUp = summary.salesChangePercent >= 0;
   const updatedAt = formatUpdatedAt(summary.generatedAt);
   const maxSales = Math.max(...summary.weeklySalesAmount, 1);
-  const chartData = summary.weeklySalesAmount.map((amount, index) => ({
-    amount,
-    label: weekdayLabels[index] ?? `Day ${index + 1}`,
-  }));
+  const dates =
+    summary.weeklySalesDates?.length === summary.weeklySalesAmount.length
+      ? summary.weeklySalesDates
+      : lastSevenDays();
+  const chartData = summary.weeklySalesAmount.map((amount, index) => {
+    const date = parseDay(dates[index] ?? "");
+    return {
+      amount,
+      label: date.toLocaleDateString([], { weekday: "short" }),
+      fullDate: date.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" }),
+      isToday: index === summary.weeklySalesAmount.length - 1,
+    };
+  });
+  const weekTotal = summary.weeklySalesAmount.reduce((sum, amount) => sum + amount, 0);
+  const lastMonth = summary.previousPeriodFrom
+    ? parseDay(summary.previousPeriodFrom).toLocaleDateString([], { month: "long" })
+    : "last month";
 
   const metrics = [
     {
       label: "Sales this month",
       value: formatAmount(summary.monthlySales),
-      detail: `${summary.salesChangePercent > 0 ? "+" : ""}${summary.salesChangePercent.toFixed(1)}% from last month`,
+      detail: `${summary.salesChangePercent > 0 ? "+" : ""}${summary.salesChangePercent.toFixed(1)}% vs ${lastMonth}`,
       icon: Wallet,
       tone: "primary",
     },
@@ -194,21 +220,43 @@ export function DashboardPage({
             >
               {chartData.map((point, index) => (
                 <div
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-2"
+                  aria-label={`${point.fullDate}: ${formatAmount(point.amount)}`}
+                  className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 outline-none"
                   key={`${point.label}-${index}`}
+                  role="img"
+                  tabIndex={0}
                 >
                   <div className="flex w-full flex-1 items-end justify-center">
                     <div
-                      className={`w-full max-w-[42px] rounded-t-lg transition-all ${index === chartData.length - 2 ? "bg-primary" : "bg-primary/20"}`}
-                      style={{ height: `${Math.max((point.amount / maxSales) * 100, 8)}%` }}
-                    />
+                      className={`relative w-full max-w-[42px] rounded-t-lg transition-all group-hover:bg-primary group-focus-visible:bg-primary ${point.isToday ? "bg-primary" : "bg-primary/20"}`}
+                      style={{
+                        height:
+                          point.amount > 0
+                            ? `${Math.max((point.amount / maxSales) * 100, 4)}%`
+                            : "2px",
+                      }}
+                    >
+                      <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-2.5 py-1.5 text-center text-[11px] text-background opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                        <span className="block font-semibold tabular-nums">
+                          {formatAmount(point.amount)}
+                        </span>
+                        <span className="block text-[10px] opacity-75">{point.fullDate}</span>
+                      </span>
+                    </div>
                   </div>
-                  <span className="mb-2 text-[10px] text-muted-foreground">{point.label}</span>
+                  <span
+                    className={`mb-2 text-[10px] ${point.isToday ? "font-semibold text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {point.isToday ? "Today" : point.label}
+                  </span>
                 </div>
               ))}
             </div>
             <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Sales trend</span>
+              <span>
+                Last 7 days:{" "}
+                <span className="font-semibold text-foreground">{formatAmount(weekTotal)}</span>
+              </span>
               <span
                 className={`inline-flex items-center gap-1 font-medium ${salesUp ? "text-success" : "text-destructive"}`}
               >
@@ -217,7 +265,16 @@ export function DashboardPage({
                 ) : (
                   <ArrowDownRight aria-hidden="true" size={14} />
                 )}{" "}
-                {summary.salesChangePercent.toFixed(1)}% this month
+                <span
+                  title={
+                    summary.previousPeriodSales === undefined
+                      ? undefined
+                      : `This month so far: ${formatAmount(summary.monthlySales)} · ${lastMonth}: ${formatAmount(summary.previousPeriodSales)}`
+                  }
+                >
+                  {summary.salesChangePercent > 0 ? "+" : ""}
+                  {summary.salesChangePercent.toFixed(1)}% vs {lastMonth}
+                </span>
               </span>
             </div>
           </article>

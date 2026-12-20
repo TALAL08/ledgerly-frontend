@@ -48,6 +48,12 @@ export interface DashboardSummaryDto {
   lowStockCount: number;
   weeklySales: number[];
   weeklySalesAmount: number[];
+  /** ISO dates (yyyy-mm-dd) matching weeklySalesAmount, oldest first; the last one is today. */
+  weeklySalesDates?: string[];
+  /** Sales over all of last month, which salesChangePercent compares this month against. */
+  previousPeriodSales?: number;
+  previousPeriodFrom?: string;
+  previousPeriodTo?: string;
   recentActivity: DashboardActivityDto[];
   /** How many customers owe money; topReceivables holds at most the 50 largest. */
   receivableCustomerCount: number;
