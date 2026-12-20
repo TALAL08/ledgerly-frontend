@@ -11,7 +11,6 @@ import type { PurchaseDto } from "@/types/purchase.types";
 import type { ListParams } from "@/types/common.types";
 
 export const Route = createFileRoute("/purchases")({
-  ssr: false,
   beforeLoad: () => requireSession("/purchases"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({

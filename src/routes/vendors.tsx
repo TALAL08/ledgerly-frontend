@@ -22,7 +22,6 @@ import type { ListParams } from "@/types/common.types";
 import type { VendorCreateRequest, VendorDto } from "@/types/vendor.types";
 
 export const Route = createFileRoute("/vendors")({
-  ssr: false,
   beforeLoad: () => requireSession("/vendors"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({

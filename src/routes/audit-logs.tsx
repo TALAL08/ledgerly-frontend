@@ -9,7 +9,6 @@ import { auditPageQueryOptions } from "@/services/workspace/queryOptions";
 import { formatShortDate } from "@/utils/format";
 
 export const Route = createFileRoute("/audit-logs")({
-  ssr: false,
   beforeLoad: () => requireSession("/audit-logs"),
   loader: ({ context }) => context.queryClient.ensureQueryData(auditPageQueryOptions()),
   pendingMs: 300,

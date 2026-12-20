@@ -10,7 +10,6 @@ import { requireSession } from "@/services/auth/authSession";
 import { settingsQueryOptions, userProfileQueryOptions } from "@/services/workspace/queryOptions";
 
 export const Route = createFileRoute("/settings")({
-  ssr: false,
   beforeLoad: () => requireSession("/settings"),
   loader: async ({ context }) => {
     await Promise.all([

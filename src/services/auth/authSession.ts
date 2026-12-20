@@ -82,8 +82,7 @@ export async function signOut(): Promise<void> {
 }
 
 export function requireSession(returnTo: string): void {
-  // Session lives in localStorage, which only exists in the browser. Data routes are
-  // marked ssr: false, so this guard never runs on the server where no session exists.
+  // Session lives in localStorage; the app is a client-side SPA, so this always runs in the browser.
   if (typeof window === "undefined") return;
   if (!isAuthenticated()) {
     throw redirect({ to: "/login", search: { redirect: returnTo } });

@@ -6,7 +6,6 @@ import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 
 export const Route = createFileRoute("/reports/sales")({
-  ssr: false,
   beforeLoad: () => requireSession("/reports/sales"),
   errorComponent: RouteErrorState,
   notFoundComponent: RouteNotFoundState,

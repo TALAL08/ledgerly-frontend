@@ -22,7 +22,6 @@ import type { ListParams } from "@/types/common.types";
 import type { CustomerCreateRequest, CustomerDto } from "@/types/customer.types";
 
 export const Route = createFileRoute("/customers")({
-  ssr: false,
   beforeLoad: () => requireSession("/customers"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({

@@ -8,7 +8,6 @@ import { requireSession } from "@/services/auth/authSession";
 import { dashboardQueryOptions } from "@/services/workspace/queryOptions";
 
 export const Route = createFileRoute("/dashboard")({
-  ssr: false,
   beforeLoad: () => requireSession("/dashboard"),
   loader: ({ context }) => context.queryClient.ensureQueryData(dashboardQueryOptions()),
   pendingMs: 300,

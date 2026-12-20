@@ -11,7 +11,6 @@ import type { SalesInvoiceDto } from "@/types/sales.types";
 import type { ListParams } from "@/types/common.types";
 
 export const Route = createFileRoute("/sales")({
-  ssr: false,
   beforeLoad: () => requireSession("/sales"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({

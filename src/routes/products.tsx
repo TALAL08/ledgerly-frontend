@@ -20,7 +20,6 @@ import type { ListParams } from "@/types/common.types";
 import type { ProductCreateRequest, ProductDto } from "@/types/product.types";
 
 export const Route = createFileRoute("/products")({
-  ssr: false,
   beforeLoad: () => requireSession("/products"),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({

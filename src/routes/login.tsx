@@ -8,7 +8,6 @@ import { authService } from "@/services/auth/authService";
 import { isAuthenticated, setSession } from "@/services/auth/authSession";
 
 export const Route = createFileRoute("/login")({
-  ssr: false,
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: typeof search["redirect"] === "string" ? search["redirect"] : undefined,
   }),

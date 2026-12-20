@@ -6,7 +6,6 @@ import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 
 export const Route = createFileRoute("/reports/vendor-ledger")({
-  ssr: false,
   beforeLoad: () => requireSession("/reports/vendor-ledger"),
   pendingMs: 300,
   pendingMinMs: 200,

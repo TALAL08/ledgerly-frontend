@@ -30,7 +30,6 @@ import type { ListParams } from "@/types/common.types";
 import type { PaymentCreateRequest, PaymentDto } from "@/types/payment.types";
 
 export const Route = createFileRoute("/payments")({
-  ssr: false,
   beforeLoad: () => requireSession("/payments"),
   loader: ({ context }) =>
     Promise.all([

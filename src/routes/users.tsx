@@ -13,7 +13,6 @@ import { formatShortDate } from "@/utils/format";
 import type { CreateUserRequest, UserRole } from "@/types/user.types";
 
 export const Route = createFileRoute("/users")({
-  ssr: false,
   beforeLoad: async ({ context }) => {
     requireSession("/users");
     const profile = await context.queryClient.ensureQueryData(userProfileQueryOptions());
