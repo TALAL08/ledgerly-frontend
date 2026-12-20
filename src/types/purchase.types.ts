@@ -28,6 +28,8 @@ export interface PurchaseDto {
   payable: number;
   paymentMethod: string;
   weightNote: string;
+  /** Payment terms or status, e.g. "2 MONTH AND 15 DAYS", "CASH". */
+  condition?: string;
   deletedAt: string | null;
   items: DocumentItemDto[];
   payments: DocumentAppliedPaymentDto[];
@@ -50,6 +52,7 @@ export interface PurchaseCreateRequest {
   totalAmount?: number;
   paymentMethod?: string;
   weightNote?: string;
+  condition?: string;
   items?: DocumentItemRequest[];
 }
 

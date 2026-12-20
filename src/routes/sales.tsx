@@ -38,6 +38,7 @@ function toViewData(sale: SalesInvoiceDto): DocumentViewData {
     status: sale.status,
     description: sale.description,
     weightNote: sale.weightNote,
+    condition: "",
     paymentMethod: sale.paymentMethod,
     itemCount: sale.itemCount,
     total: sale.total,

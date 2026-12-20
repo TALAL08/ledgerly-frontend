@@ -33,6 +33,7 @@ export interface DocumentFormValues {
   paidAmount: string;
   paymentMethod: string;
   weightNote: string;
+  condition: string;
   descriptionTotal: string;
   items: DocumentLine[];
 }
@@ -47,6 +48,7 @@ export interface DocumentViewData {
   status: string;
   description: string;
   weightNote: string;
+  condition: string;
   paymentMethod: string;
   itemCount: number;
   total: number;
@@ -87,6 +89,8 @@ export interface DocumentsPageConfig {
   partyLabel: string;
   partyType: "Customer" | "Vendor";
   partyRequired: boolean;
+  /** Purchases record payment terms such as "2 MONTH AND 15 DAYS". */
+  showCondition?: boolean;
   allowDescriptionOnly: boolean;
   remainingLabel: "Receivable" | "Payable";
   showReceive: boolean;
@@ -146,6 +150,7 @@ function emptyValues(): DocumentFormValues {
     paidAmount: "",
     paymentMethod: CREDIT,
     weightNote: "",
+    condition: "",
     descriptionTotal: "",
     items: [newLine()],
   };
@@ -299,6 +304,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       paidAmount: doc.amountReceivedOnOrder ? String(doc.amountReceivedOnOrder) : "",
       paymentMethod: doc.paymentMethod || CREDIT,
       weightNote: doc.weightNote,
+      condition: doc.condition,
       descriptionTotal: doc.items.length === 0 ? String(doc.total) : "",
       items: doc.items.map((item) => ({
         key: crypto.randomUUID(),
@@ -382,6 +388,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       paidAmount: isCredit ? 0 : Number(values.paidAmount) || 0,
       paymentMethod: values.paymentMethod,
       weightNote: values.weightNote.trim(),
+      ...(config.showCondition ? { condition: values.condition.trim() } : {}),
       totalAmount: descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : undefined,
       items: descriptionOnlyMode ? [] : items,
     });
@@ -514,6 +521,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                   <th className="px-6 py-3 font-semibold">Number</th>
                   <th className="px-4 py-3 font-semibold">{config.partyLabel}</th>
                   <th className="px-4 py-3 font-semibold">Date</th>
+                  {config.showCondition && <th className="px-4 py-3 font-semibold">Condition</th>}
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 text-right font-semibold">Grand total</th>
                   <th className="px-4 py-3 text-right font-semibold">{config.remainingLabel}</th>
@@ -535,6 +543,11 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                     <td className="px-4 py-4 text-[11px] text-muted-foreground">
                       {formatShortDate(row.issueDate)}
                     </td>
+                    {config.showCondition && (
+                      <td className="max-w-[180px] truncate px-4 py-4 text-[11px] text-muted-foreground">
+                        {row.condition || "—"}
+                      </td>
+                    )}
                     <td className="px-4 py-4">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusTone(row.status)}`}
@@ -670,6 +683,12 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                       <dt className="text-muted-foreground">Weight note</dt>
                       <dd className="font-semibold">{view.weightNote || "—"}</dd>
                     </div>
+                    {config.showCondition && (
+                      <div>
+                        <dt className="text-muted-foreground">Condition</dt>
+                        <dd className="font-semibold">{view.condition || "—"}</dd>
+                      </div>
+                    )}
                   </dl>
 
                   {view.description && (
@@ -977,15 +996,43 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                 </Field>
               </div>
 
-              <Field hint="Optional." id="doc-weight-note" label="Weight note">
-                <input
-                  className={inputClasses}
-                  id="doc-weight-note"
-                  onChange={(event) => setValues((v) => ({ ...v, weightNote: event.target.value }))}
-                  placeholder="e.g. 3 crates, approx. 24 kg"
-                  value={values.weightNote}
-                />
-              </Field>
+              <div className={config.showCondition ? "grid gap-4 sm:grid-cols-2" : undefined}>
+                <Field hint="Optional." id="doc-weight-note" label="Weight note">
+                  <input
+                    className={inputClasses}
+                    id="doc-weight-note"
+                    onChange={(event) => setValues((v) => ({ ...v, weightNote: event.target.value }))}
+                    placeholder="e.g. 3 crates, approx. 24 kg"
+                    value={values.weightNote}
+                  />
+                </Field>
+                {config.showCondition && (
+                  <Field
+                    hint="Payment terms, e.g. credit period."
+                    id="doc-condition"
+                    label="Condition"
+                  >
+                    <input
+                      className={inputClasses}
+                      id="doc-condition"
+                      list="doc-condition-options"
+                      maxLength={200}
+                      onChange={(event) =>
+                        setValues((v) => ({ ...v, condition: event.target.value }))
+                      }
+                      placeholder="e.g. 2 MONTH AND 15 DAYS"
+                      value={values.condition}
+                    />
+                    <datalist id="doc-condition-options">
+                      {["CASH", "1 MONTH", "2 MONTH", "3 MONTH", "4 MONTH", "CLEAR"].map(
+                        (option) => (
+                          <option key={option} value={option} />
+                        ),
+                      )}
+                    </datalist>
+                  </Field>
+                )}
+              </div>
 
               {config.allowDescriptionOnly && (
                 <label className="flex items-center gap-2 text-xs font-medium">
