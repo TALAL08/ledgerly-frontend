@@ -1,18 +1,22 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CirclePlus, Eye, Pencil, Printer, Trash2 } from "lucide-react";
+import { CirclePlus, Eye, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
+import { PartyLink } from "@/components/common/party-link";
+import { documentStatusTone as statusTone, useBill } from "@/components/workspace/bill-dialog";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
+import { paymentMethods } from "@/services/workspace/documentView";
+import { PartySelect } from "@/components/workspace/party-select";
 import {
   fieldError,
   Field,
   FormFieldError,
   invalidInputClasses,
 } from "@/components/workspace/record-form";
-import type { WorkspaceModuleKey } from "@/components/workspace/module-list-page";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import type { DocumentViewData } from "@/services/workspace/documentView";
 import type { ListParams } from "@/types/common.types";
 import { formatAmount, formatShortDate } from "@/utils/format";
 
@@ -22,6 +26,8 @@ export interface DocumentLine {
   quantity: string;
   weightKg: string;
   unitPrice: string;
+  /** Amount = kg × price. False for sales and for purchases recorded per bag before that. */
+  pricedByWeight: boolean;
 }
 
 export interface DocumentFormValues {
@@ -38,50 +44,8 @@ export interface DocumentFormValues {
   items: DocumentLine[];
 }
 
-export interface DocumentViewData {
-  id: string;
-  number: string;
-  partyId: string | null;
-  partyName: string;
-  issueDate: string;
-  dueDate: string;
-  status: string;
-  description: string;
-  weightNote: string;
-  condition: string;
-  paymentMethod: string;
-  itemCount: number;
-  total: number;
-  discount: number;
-  grandTotal: number;
-  /** Every payment applied to the document, from any screen. */
-  amountPaid: number;
-  /** The part entered as "Amount received/paid" on the order form; what the form edits. */
-  amountReceivedOnOrder: number;
-  remaining: number;
-  deletedAt: string | null;
-  payments: Array<{
-    paymentId: string;
-    reference: string;
-    paymentDate: string;
-    method: string;
-    source: "Order" | "Invoice" | "Manual";
-    paymentAmount: number;
-    appliedAmount: number;
-  }>;
-  items: Array<{
-    id: string;
-    productId: string;
-    productName: string;
-    quantity: number;
-    weightKg: number;
-    unitPrice: number;
-    lineTotal: number;
-  }>;
-}
-
 export interface DocumentsPageConfig {
-  moduleKey: WorkspaceModuleKey;
+  moduleKey: "sales" | "purchases";
   title: string;
   description: string;
   entityLabel: string;
@@ -93,24 +57,16 @@ export interface DocumentsPageConfig {
   showCondition?: boolean;
   allowDescriptionOnly: boolean;
   remainingLabel: "Receivable" | "Payable";
-  showReceive: boolean;
-  fetchParties: () => Promise<Array<{ id: string; name: string }>>;
+  fetchParties: () => Promise<Array<{ id: string; name: string; company?: string | null }>>;
   fetchProducts: () => Promise<
     Array<{ id: string; name: string; unitPrice: number; stockQuantity: number }>
   >;
   fetchList: (params: ListParams) => Promise<{ items: DocumentViewData[]; total: number }>;
-  fetchDetail: (id: string) => Promise<DocumentViewData>;
   create: (body: unknown) => Promise<unknown>;
   update: (id: string, body: unknown) => Promise<unknown>;
   softDelete: (id: string) => Promise<void>;
-  recordPayment: (
-    id: string,
-    body: { paymentDate: string; method: string; amount: number },
-  ) => Promise<unknown>;
-  receive?: (id: string) => Promise<unknown>;
 }
 
-const paymentMethods = ["Bank transfer", "Card", "Cash", "Cheque"] as const;
 // "Credit" is only for the order itself: nothing is paid now and the full amount stays owed.
 const CREDIT = "Credit";
 const orderPaymentMethods = [CREDIT, ...paymentMethods] as const;
@@ -119,28 +75,23 @@ const pageSize = 10;
 const inputClasses =
   "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25";
 
-function statusTone(status: string): string {
-  if (["Paid", "Completed", "Received"].includes(status)) return "bg-success/10 text-success";
-  if (status === "Overdue") return "bg-destructive/10 text-destructive";
-  if (status === "Partially Paid") return "bg-warning/10 text-warning";
-  return "bg-muted text-muted-foreground";
-}
-
-const paymentSourceLabel: Record<DocumentViewData["payments"][number]["source"], string> = {
-  Order: "On order",
-  Invoice: "Recorded here",
-  Manual: "Payment records",
-};
-
-function newLine(): DocumentLine {
-  return { key: crypto.randomUUID(), productId: "", quantity: "1", weightKg: "", unitPrice: "" };
+function newLine(pricedByWeight: boolean): DocumentLine {
+  return {
+    key: crypto.randomUUID(),
+    productId: "",
+    quantity: "1",
+    weightKg: "",
+    unitPrice: "",
+    pricedByWeight,
+  };
 }
 
 function lineTotalOf(line: DocumentLine): number {
-  return (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0);
+  const units = Number(line.pricedByWeight ? line.weightKg : line.quantity) || 0;
+  return Math.round(units * (Number(line.unitPrice) || 0) * 100) / 100;
 }
 
-function emptyValues(): DocumentFormValues {
+function emptyValues(byWeight: boolean): DocumentFormValues {
   return {
     partyId: "",
     description: "",
@@ -152,7 +103,7 @@ function emptyValues(): DocumentFormValues {
     weightNote: "",
     condition: "",
     descriptionTotal: "",
-    items: [newLine()],
+    items: [newLine(byWeight)],
   };
 }
 
@@ -162,7 +113,10 @@ interface DocumentFieldErrors {
   descriptionTotal?: string;
   discount?: string;
   paidAmount?: string;
-  lines: Record<string, Partial<Record<"productId" | "quantity" | "unitPrice", string>>>;
+  lines: Record<
+    string,
+    Partial<Record<"productId" | "quantity" | "weightKg" | "unitPrice", string>>
+  >;
 }
 
 function emptyFieldErrors(): DocumentFieldErrors {
@@ -172,6 +126,10 @@ function emptyFieldErrors(): DocumentFieldErrors {
 export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const queryClient = useQueryClient();
   const deleteState = useDeleteRecord();
+  const { openBill, billDialog } = useBill();
+  const kind = config.moduleKey === "sales" ? "Sale" : "Purchase";
+  // Purchases are bought by weight, so their price is per kg.
+  const byWeight = kind === "Purchase";
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [partyId, setPartyId] = useState("");
@@ -203,20 +161,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [descriptionOnlyMode, setDescriptionOnlyMode] = useState(false);
-  const [values, setValues] = useState<DocumentFormValues>(emptyValues);
+  const [values, setValues] = useState<DocumentFormValues>(() => emptyValues(byWeight));
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<DocumentFieldErrors>(emptyFieldErrors);
-
-  const [viewId, setViewId] = useState<string | null>(null);
-  const viewQuery = useQuery({
-    queryKey: [config.moduleKey, "detail", viewId],
-    queryFn: () => config.fetchDetail(viewId as string),
-    enabled: viewId !== null,
-  });
-
-  const [payAmount, setPayAmount] = useState("");
-  const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [payMethod, setPayMethod] = useState<string>(paymentMethods[0]);
 
   // Used by the list's customer/vendor filter and by the form.
   const partiesQuery = useQuery({
@@ -260,30 +207,10 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
     },
   });
 
-  const payMutation = useMutation({
-    mutationFn: (id: string) =>
-      config.recordPayment(id, {
-        paymentDate: payDate,
-        method: payMethod,
-        amount: Number(payAmount),
-      }),
-    onSuccess: async () => {
-      setPayAmount("");
-      await invalidate();
-    },
-  });
-
-  const receiveMutation = useMutation({
-    mutationFn: (id: string) => config.receive?.(id) ?? Promise.resolve(),
-    onSuccess: async () => {
-      await invalidate();
-    },
-  });
-
   function openAdd() {
     setEditingId(null);
     setDescriptionOnlyMode(false);
-    setValues(emptyValues());
+    setValues(emptyValues(byWeight));
     setFormError(null);
     setFieldErrors(emptyFieldErrors());
     setFormOpen(true);
@@ -312,6 +239,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
         quantity: String(item.quantity),
         weightKg: item.weightKg ? String(item.weightKg) : "",
         unitPrice: String(item.unitPrice),
+        pricedByWeight: item.pricedByWeight,
       })),
     });
     setFormError(null);
@@ -331,7 +259,6 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
     ? Math.max(0, editingDoc.amountPaid - editingDoc.amountReceivedOnOrder)
     : 0;
   const remaining = grandTotal - paidAmount - otherApplied;
-  const view = viewQuery.data;
 
   function validateForm(v: DocumentFormValues, descriptionOnly: boolean): DocumentFieldErrors {
     const errors: DocumentFieldErrors = { lines: {} };
@@ -346,6 +273,8 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
         const lineErrors: DocumentFieldErrors["lines"][string] = {};
         if (!line.productId) lineErrors.productId = "Select a product.";
         if (!(Number(line.quantity) > 0)) lineErrors.quantity = "Quantity must be at least 1.";
+        if (line.pricedByWeight && !(Number(line.weightKg) > 0))
+          lineErrors.weightKg = "Enter the kg.";
         if (!(Number(line.unitPrice) > 0))
           lineErrors.unitPrice = "Price must be greater than zero.";
         if (Object.values(lineErrors).some(Boolean)) errors.lines[line.key] = lineErrors;
@@ -369,6 +298,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
         quantity: Number(line.quantity) || 0,
         weightKg: line.weightKg === "" ? undefined : Number(line.weightKg),
         unitPrice: Number(line.unitPrice) || 0,
+        pricedByWeight: line.pricedByWeight,
       }));
 
     const nextErrors = validateForm(values, descriptionOnlyMode);
@@ -434,22 +364,19 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
               <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-party">
                 {config.partyLabel}
               </label>
-              <select
-                className={inputClasses}
+              <PartySelect
+                emptyLabel={`All ${config.partyLabel.toLowerCase()}s`}
                 id="doc-party"
-                onChange={(event) => {
-                  setPartyId(event.target.value);
+                loading={partiesQuery.isLoading}
+                noun={config.partyLabel.toLowerCase()}
+                onChange={(id) => {
+                  setPartyId(id);
                   setPage(1);
                 }}
+                parties={partyOptions}
+                placeholder={`All ${config.partyLabel.toLowerCase()}s`}
                 value={partyId}
-              >
-                <option value="">All {config.partyLabel.toLowerCase()}s</option>
-                {partyOptions.map((party) => (
-                  <option key={party.id} value={party.id}>
-                    {party.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold" htmlFor="doc-status">
@@ -532,14 +459,24 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                 {rows.map((row) => (
                   <tr className="transition hover:bg-muted/35" key={row.id}>
                     <td className="px-6 py-4 text-[12px] font-semibold">
-                      {row.number}
+                      <button
+                        className="text-left font-semibold underline-offset-2 transition hover:text-primary hover:underline"
+                        onClick={() => openBill(kind, row.id)}
+                        type="button"
+                      >
+                        {row.number}
+                      </button>
                       {row.deletedAt && (
                         <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[9px] font-medium text-muted-foreground">
                           Deleted
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-[11px] text-muted-foreground">{row.partyName}</td>
+                    <td className="px-4 py-4 text-[11px] text-muted-foreground">
+                      <PartyLink kind={byWeight ? "vendor" : "customer"} id={row.partyId}>
+                        {row.partyName}
+                      </PartyLink>
+                    </td>
                     <td className="px-4 py-4 text-[11px] text-muted-foreground">
                       {formatShortDate(row.issueDate)}
                     </td>
@@ -566,7 +503,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                         <button
                           aria-label={`View ${row.number}`}
                           className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                          onClick={() => setViewId(row.id)}
+                          onClick={() => openBill(kind, row.id)}
                           type="button"
                         >
                           <Eye size={14} />
@@ -634,262 +571,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
         </section>
       </div>
 
-      {viewId !== null && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-        >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-6 shadow-xl">
-            {viewQuery.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-            {viewQuery.error instanceof Error && (
-              <p className="text-sm text-destructive" role="alert">
-                {viewQuery.error.message}
-              </p>
-            )}
-            {view && (
-              <>
-                <div className="print-area space-y-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">
-                        {config.title}
-                      </p>
-                      <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">
-                        {view.number}
-                      </h2>
-                      <p className="mt-1 text-xs text-muted-foreground">{view.partyName}</p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusTone(view.status)}`}
-                    >
-                      {view.status}
-                    </span>
-                  </div>
-
-                  <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                    <div>
-                      <dt className="text-muted-foreground">Date</dt>
-                      <dd className="font-semibold">{formatShortDate(view.issueDate)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Due</dt>
-                      <dd className="font-semibold">{formatShortDate(view.dueDate)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Method</dt>
-                      <dd className="font-semibold">{view.paymentMethod || "—"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Weight note</dt>
-                      <dd className="font-semibold">{view.weightNote || "—"}</dd>
-                    </div>
-                    {config.showCondition && (
-                      <div>
-                        <dt className="text-muted-foreground">Condition</dt>
-                        <dd className="font-semibold">{view.condition || "—"}</dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  {view.description && (
-                    <p className="rounded-xl bg-muted/50 px-4 py-3 text-xs leading-5">
-                      {view.description}
-                    </p>
-                  )}
-
-                  {view.items.length > 0 && (
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/45">
-                        <tr className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                          <th className="px-3 py-2 font-semibold">Product</th>
-                          <th className="px-3 py-2 text-right font-semibold">Qty</th>
-                          <th className="px-3 py-2 text-right font-semibold">Weight (kg)</th>
-                          <th className="px-3 py-2 text-right font-semibold">Price</th>
-                          <th className="px-3 py-2 text-right font-semibold">Line total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {view.items.map((item) => (
-                          <tr key={item.id}>
-                            <td className="px-3 py-2 font-medium">{item.productName}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{item.quantity}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {item.weightKg || "—"}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {formatAmount(item.unitPrice)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                              {formatAmount(item.lineTotal)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-
-                  <div className="ml-auto max-w-[240px] space-y-1 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Subtotal</span>
-                      <span className="tabular-nums">{formatAmount(view.total)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Discount</span>
-                      <span className="tabular-nums">− {formatAmount(view.discount)}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-border pt-1 font-semibold">
-                      <span>Grand total</span>
-                      <span className="tabular-nums">{formatAmount(view.grandTotal)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Amount paid</span>
-                      <span className="tabular-nums">{formatAmount(view.amountPaid)}</span>
-                    </div>
-                    <div className="flex justify-between font-semibold text-primary">
-                      <span>{config.remainingLabel}</span>
-                      <span className="tabular-nums">{formatAmount(view.remaining)}</span>
-                    </div>
-                  </div>
-
-                  {view.payments.length > 0 && (
-                    <div className="no-print space-y-2">
-                      <p className="text-xs font-semibold">Payments applied</p>
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-muted/45">
-                          <tr className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                            <th className="px-3 py-2 font-semibold">Payment</th>
-                            <th className="px-3 py-2 font-semibold">Date</th>
-                            <th className="px-3 py-2 font-semibold">Method</th>
-                            <th className="px-3 py-2 font-semibold">Entered</th>
-                            <th className="px-3 py-2 text-right font-semibold">Applied</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/60">
-                          {view.payments.map((payment) => (
-                            <tr key={payment.paymentId}>
-                              <td className="px-3 py-2 font-medium">{payment.reference}</td>
-                              <td className="px-3 py-2">{formatShortDate(payment.paymentDate)}</td>
-                              <td className="px-3 py-2">{payment.method}</td>
-                              <td className="px-3 py-2 text-muted-foreground">
-                                {paymentSourceLabel[payment.source]}
-                              </td>
-                              <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                                {formatAmount(payment.appliedAmount)}
-                                {payment.appliedAmount !== payment.paymentAmount && (
-                                  <span className="block text-[10px] font-normal text-muted-foreground">
-                                    of {formatAmount(payment.paymentAmount)}
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                {view.remaining > 0 && !view.deletedAt && (
-                  <div className="no-print mt-5 space-y-3 rounded-xl border border-border bg-muted/30 p-4">
-                    <p className="text-xs font-semibold">Record a payment</p>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <Field id="pay-amount" label={`Amount (max ${formatAmount(view.remaining)})`}>
-                        <input
-                          className={inputClasses}
-                          id="pay-amount"
-                          max={view.remaining}
-                          min="0.01"
-                          onChange={(event) => setPayAmount(event.target.value)}
-                          step="0.01"
-                          type="number"
-                          value={payAmount}
-                        />
-                      </Field>
-                      <Field id="pay-date" label="Date">
-                        <input
-                          className={inputClasses}
-                          id="pay-date"
-                          onChange={(event) => setPayDate(event.target.value)}
-                          type="date"
-                          value={payDate}
-                        />
-                      </Field>
-                      <Field id="pay-method" label="Method">
-                        <select
-                          className={inputClasses}
-                          id="pay-method"
-                          onChange={(event) => setPayMethod(event.target.value)}
-                          value={payMethod}
-                        >
-                          {paymentMethods.map((method) => (
-                            <option key={method} value={method}>
-                              {method}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    </div>
-                    {payMutation.error instanceof Error && (
-                      <p className="text-xs text-destructive" role="alert">
-                        {payMutation.error.message}
-                      </p>
-                    )}
-                    <button
-                      className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
-                      disabled={payMutation.isPending || !(Number(payAmount) > 0)}
-                      onClick={() => payMutation.mutate(view.id)}
-                      type="button"
-                    >
-                      {payMutation.isPending ? "Recording…" : "Record payment"}
-                    </button>
-                  </div>
-                )}
-
-                {receiveMutation.error instanceof Error && (
-                  <p className="no-print mt-3 text-xs text-destructive" role="alert">
-                    {receiveMutation.error.message}
-                  </p>
-                )}
-
-                <div className="no-print mt-6 flex flex-wrap justify-end gap-2">
-                  <button
-                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted"
-                    onClick={() => window.print()}
-                    type="button"
-                  >
-                    <Printer aria-hidden="true" size={15} />
-                    Print slip
-                  </button>
-                  {config.showReceive &&
-                    config.receive &&
-                    view.status !== "Received" &&
-                    !view.deletedAt && (
-                      <button
-                        className="inline-flex h-10 items-center rounded-lg bg-success px-4 text-sm font-semibold text-white transition hover:bg-success/90 disabled:opacity-60"
-                        disabled={receiveMutation.isPending}
-                        onClick={() => receiveMutation.mutate(view.id)}
-                        type="button"
-                      >
-                        {receiveMutation.isPending ? "Receiving…" : "Mark received"}
-                      </button>
-                    )}
-                  <button
-                    className="inline-flex h-10 items-center rounded-lg border border-input bg-card px-4 text-sm font-medium shadow-sm transition hover:bg-muted"
-                    onClick={() => {
-                      setViewId(null);
-                      payMutation.reset();
-                      receiveMutation.reset();
-                    }}
-                    type="button"
-                  >
-                    Close
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {billDialog}
 
       {formOpen && (
         <div
@@ -925,29 +607,31 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   hint={config.partyRequired ? "" : "Optional — leave empty for walk-in sales."}
-                  id="doc-party"
+                  id="doc-form-party"
                   label={config.partyLabel}
                 >
-                  <select
-                    className={`${inputClasses} ${fieldErrors.partyId ? invalidInputClasses : ""}`}
-                    id="doc-party"
-                    onChange={(event) => {
-                      setValues((v) => ({ ...v, partyId: event.target.value }));
+                  <PartySelect
+                    emptyLabel={
+                      config.partyRequired
+                        ? undefined
+                        : `No ${config.partyLabel.toLowerCase()} (walk-in)`
+                    }
+                    id="doc-form-party"
+                    invalid={Boolean(fieldErrors.partyId)}
+                    loading={partiesQuery.isLoading}
+                    noun={config.partyLabel.toLowerCase()}
+                    onChange={(id) => {
+                      setValues((v) => ({ ...v, partyId: id }));
                       setFieldErrors((prev) => ({ ...prev }));
                     }}
+                    parties={partyOptions}
+                    placeholder={
+                      config.partyRequired
+                        ? `Select a ${config.partyLabel.toLowerCase()}…`
+                        : `No ${config.partyLabel.toLowerCase()} (walk-in)`
+                    }
                     value={values.partyId}
-                  >
-                    <option value="">
-                      {config.partyRequired
-                        ? "Select…"
-                        : `No ${config.partyLabel.toLowerCase()} (walk-in)`}
-                    </option>
-                    {(partiesQuery.data ?? []).map((party) => (
-                      <option key={party.id} value={party.id}>
-                        {party.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <FormFieldError id="doc-party-error" message={fieldError(fieldErrors.partyId)} />
                 </Field>
                 <Field id="doc-method" label="Payment method">
@@ -1001,7 +685,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                   <input
                     className={inputClasses}
                     id="doc-weight-note"
-                    onChange={(event) => setValues((v) => ({ ...v, weightNote: event.target.value }))}
+                    onChange={(event) =>
+                      setValues((v) => ({ ...v, weightNote: event.target.value }))
+                    }
                     placeholder="e.g. 3 crates, approx. 24 kg"
                     value={values.weightNote}
                   />
@@ -1085,8 +771,32 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
               ) : (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold">Product lines</p>
+                  {values.items.some((line) => line.pricedByWeight) && (
+                    <p
+                      className="rounded-lg bg-primary/5 px-3 py-2 text-[11px] leading-5 text-muted-foreground"
+                      id="doc-kg-help"
+                    >
+                      <span className="font-semibold text-foreground">
+                        Amount = kg × price per kg.
+                      </span>{" "}
+                      Kg can be a decimal, e.g. 50.5 or 12.345. Quantity (bags) only updates your
+                      stock.
+                    </p>
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="grid grid-cols-12 gap-2 text-[10px] font-semibold text-muted-foreground"
+                  >
+                    <span className="col-span-4">Product</span>
+                    <span className="col-span-2">{byWeight ? "Quantity (bags)" : "Quantity"}</span>
+                    <span className="col-span-2">Weight (kg)</span>
+                    <span className="col-span-2">
+                      {values.items.every((line) => line.pricedByWeight) ? "Price per kg" : "Price"}
+                    </span>
+                    <span className="col-span-2 text-right">Amount</span>
+                  </div>
                   {values.items.map((line, index) => (
-                    <div className="grid grid-cols-12 items-end gap-2" key={line.key}>
+                    <div className="grid grid-cols-12 items-start gap-2" key={line.key}>
                       <div className="col-span-4">
                         <select
                           aria-label={`Product for line ${index + 1}`}
@@ -1104,7 +814,8 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                                       ...item,
                                       productId,
                                       unitPrice:
-                                        item.unitPrice === "" && product
+                                        // The catalog price is per unit, so it never fills in a price per kg.
+                                        item.unitPrice === "" && product && !item.pricedByWeight
                                           ? String(product.unitPrice)
                                           : item.unitPrice,
                                     }
@@ -1166,8 +877,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                       </div>
                       <div className="col-span-2">
                         <input
+                          aria-describedby={line.pricedByWeight ? "doc-kg-help" : undefined}
                           aria-label={`Weight (kg) for line ${index + 1}`}
-                          className={inputClasses}
+                          className={`${inputClasses} ${fieldErrors.lines[line.key]?.weightKg ? invalidInputClasses : ""}`}
                           min="0"
                           onChange={(event) =>
                             setValues((v) => ({
@@ -1180,9 +892,13 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                             }))
                           }
                           placeholder="kg"
-                          step="0.01"
+                          step="0.001"
                           type="number"
                           value={line.weightKg}
+                        />
+                        <FormFieldError
+                          id={`doc-line-kg-${index + 1}-error`}
+                          message={fieldError(fieldErrors.lines[line.key]?.weightKg)}
                         />
                       </div>
                       <div className="col-span-2">
@@ -1207,7 +923,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                               },
                             }));
                           }}
-                          placeholder="Price"
+                          placeholder={
+                            line.pricedByWeight ? "Per kg" : byWeight ? "Per bag" : "Price"
+                          }
                           step="0.01"
                           type="number"
                           value={line.unitPrice}
@@ -1217,7 +935,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                           message={fieldError(fieldErrors.lines[line.key]?.unitPrice)}
                         />
                       </div>
-                      <div className="col-span-2 flex items-center justify-end gap-2 pb-2">
+                      <div className="col-span-2 flex h-10 items-center justify-end gap-2">
                         <span className="text-[11px] font-semibold tabular-nums">
                           {formatAmount(lineTotalOf(line))}
                         </span>
@@ -1235,11 +953,42 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                           <Trash2 size={13} />
                         </button>
                       </div>
+                      {byWeight && !line.pricedByWeight && (
+                        <p className="col-span-12 text-[11px] leading-5 text-muted-foreground">
+                          Older entry: priced per bag, so its amount is bags × price.{" "}
+                          {Number(line.weightKg) > 0 && (
+                            <button
+                              className="font-semibold text-primary hover:underline"
+                              onClick={() =>
+                                setValues((v) => ({
+                                  ...v,
+                                  items: v.items.map((item) =>
+                                    item.key === line.key
+                                      ? {
+                                          ...item,
+                                          pricedByWeight: true,
+                                          unitPrice: (
+                                            lineTotalOf(item) / Number(item.weightKg)
+                                          ).toFixed(2),
+                                        }
+                                      : item,
+                                  ),
+                                }))
+                              }
+                              type="button"
+                            >
+                              Change to price per kg
+                            </button>
+                          )}
+                        </p>
+                      )}
                     </div>
                   ))}
                   <button
                     className="text-xs font-semibold text-primary hover:underline"
-                    onClick={() => setValues((v) => ({ ...v, items: [...v.items, newLine()] }))}
+                    onClick={() =>
+                      setValues((v) => ({ ...v, items: [...v.items, newLine(byWeight)] }))
+                    }
                     type="button"
                   >
                     + Add product line

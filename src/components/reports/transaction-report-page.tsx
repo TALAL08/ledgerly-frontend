@@ -2,7 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
+import { ItemCells, ItemHeadings, itemPrice } from "@/components/common/item-cells";
+import { PartyLink } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
+import { useBill } from "@/components/workspace/bill-dialog";
 import { transactionReportQueryOptions } from "@/services/workspace/queryOptions";
 import type {
   TransactionReportDto,
@@ -84,7 +87,7 @@ export function TransactionReportPage({ type }: { type: TransactionReportType })
 
   return (
     <AppShell>
-      <div className="space-y-7">
+      <div className="print-area report-print space-y-7">
         <section>
           <p className="text-xs font-semibold uppercase tracking-[0.17em] text-primary">Reports</p>
           <h1 className="mt-2 text-[29px] font-semibold tracking-[-0.045em] sm:text-[34px]">
@@ -171,8 +174,13 @@ function ReportBody({
   partyLabel: string;
 }) {
   const { summary } = data;
+  const { openBill, billDialog } = useBill();
+  // The sales report has no product columns; its bills open with a click.
+  const showItems = type !== "sales";
+  const columns = 9 + (type === "all" ? 1 : 0) + (showItems ? 3 : 0);
   return (
     <>
+      {billDialog}
       <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <p className="text-[12px] text-muted-foreground">
           {formatShortDate(data.from)} {data.from.slice(0, 4)} – {formatShortDate(data.to)}{" "}
@@ -215,13 +223,14 @@ function ReportBody({
 
       <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
+          <table className={`w-full text-left ${showItems ? "min-w-[1180px]" : "min-w-[820px]"}`}>
             <thead className="bg-muted/45">
               <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 <th className="px-5 py-3 font-semibold">Date</th>
                 {type === "all" && <th className="px-4 py-3 font-semibold">Type</th>}
                 <th className="px-4 py-3 font-semibold">Number</th>
                 <th className="px-4 py-3 font-semibold">{partyLabel}</th>
+                {showItems && <ItemHeadings />}
                 <th className="px-4 py-3 text-right font-semibold">Total</th>
                 <th className="px-4 py-3 text-right font-semibold">Discount</th>
                 <th className="px-4 py-3 text-right font-semibold">Net</th>
@@ -232,13 +241,19 @@ function ReportBody({
             </thead>
             <tbody className="divide-y divide-border/60">
               {data.rows.map((row) => (
-                <ReportRow key={row.id} row={row} showKind={type === "all"} />
+                <ReportRow
+                  key={row.id}
+                  onOpen={() => openBill(row.kind, row.id)}
+                  row={row}
+                  showItems={showItems}
+                  showKind={type === "all"}
+                />
               ))}
               {data.rows.length === 0 && (
                 <tr>
                   <td
                     className="px-5 py-10 text-center text-[12px] text-muted-foreground"
-                    colSpan={type === "all" ? 10 : 9}
+                    colSpan={columns}
                   >
                     Nothing recorded in the selected period.
                   </td>
@@ -252,10 +267,7 @@ function ReportBody({
                     const totals = summary[key];
                     return (
                       <tr className="border-t-2 border-border bg-muted/30" key={key}>
-                        <td
-                          className="px-5 py-3 text-[12px] font-semibold"
-                          colSpan={type === "all" ? 6 : 5}
-                        >
+                        <td className="px-5 py-3 text-[12px] font-semibold" colSpan={columns - 4}>
                           {key === "sales" ? "Sales total" : "Purchases total"}
                         </td>
                         <td className="px-4 py-3 text-right text-[12px] font-semibold tabular-nums">
@@ -281,7 +293,17 @@ function ReportBody({
   );
 }
 
-function ReportRow({ row, showKind }: { row: TransactionReportRowDto; showKind: boolean }) {
+function ReportRow({
+  row,
+  showKind,
+  showItems,
+  onOpen,
+}: {
+  row: TransactionReportRowDto;
+  showKind: boolean;
+  showItems: boolean;
+  onOpen: () => void;
+}) {
   return (
     <tr className="transition hover:bg-muted/35">
       <td className="px-5 py-3 text-[12px]">{formatShortDate(row.date)}</td>
@@ -296,8 +318,22 @@ function ReportRow({ row, showKind }: { row: TransactionReportRowDto; showKind: 
           </span>
         </td>
       )}
-      <td className="px-4 py-3 text-[11px] text-muted-foreground">{row.number}</td>
-      <td className="px-4 py-3 text-[12px]">{row.party}</td>
+      <td className="px-4 py-3 text-[11px]">
+        <button
+          className="text-left font-semibold underline-offset-2 transition hover:text-primary hover:underline"
+          onClick={onOpen}
+          title="Open bill"
+          type="button"
+        >
+          {row.number}
+        </button>
+      </td>
+      <td className="px-4 py-3 text-[12px]">
+        <PartyLink id={row.partyId} kind={row.kind === "Sale" ? "customer" : "vendor"}>
+          {row.party}
+        </PartyLink>
+      </td>
+      {showItems && <ItemCells items={row.items} />}
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">{formatAmount(row.total)}</td>
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">
         {row.discount === 0 ? "" : formatAmount(row.discount)}
@@ -396,6 +432,9 @@ function downloadCsv(data: TransactionReportDto, title: string, partyLabel: stri
     "Type",
     "Number",
     partyLabel,
+    "Product",
+    "Kg",
+    "Price",
     "Total",
     "Discount",
     "Net",
@@ -410,6 +449,9 @@ function downloadCsv(data: TransactionReportDto, title: string, partyLabel: stri
       row.kind,
       row.number,
       row.party,
+      row.items.map((item) => item.product).join("; "),
+      row.items.map((item) => item.weightKg || "").join("; "),
+      row.items.map(itemPrice).join("; "),
       row.total,
       row.discount,
       row.net,

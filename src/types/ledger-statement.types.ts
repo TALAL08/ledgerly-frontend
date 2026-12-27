@@ -1,3 +1,5 @@
+import type { ReportItemDto } from "@/types/report.types";
+
 export interface LedgerStatementCustomer {
   id: string;
   name: string;
@@ -13,6 +15,9 @@ export interface LedgerStatementRow {
   debit: number;
   credit: number;
   balance: number;
+  /** The sale or purchase behind the row; null for payments. */
+  documentId: string | null;
+  items: ReportItemDto[];
 }
 
 export interface LedgerStatementDto {

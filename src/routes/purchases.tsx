@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
-import { DocumentsPage, type DocumentViewData } from "@/components/workspace/documents-page";
+import { DocumentsPage } from "@/components/workspace/documents-page";
 import { createPageHead } from "@/lib/page-head";
 import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { requireSession } from "@/services/auth/authSession";
 import { productService } from "@/services/product/productService";
 import { purchaseService } from "@/services/purchase/purchaseService";
 import { vendorService } from "@/services/vendor/vendorService";
-import type { PurchaseDto } from "@/types/purchase.types";
+import { purchaseToView } from "@/services/workspace/documentView";
 import type { ListParams } from "@/types/common.types";
 
 export const Route = createFileRoute("/purchases")({
@@ -27,32 +27,6 @@ export const Route = createFileRoute("/purchases")({
   component: PurchasesRoute,
 });
 
-function toViewData(purchase: PurchaseDto): DocumentViewData {
-  return {
-    id: purchase.id,
-    number: purchase.purchaseNumber,
-    partyId: purchase.vendorId,
-    partyName: purchase.vendorName,
-    issueDate: purchase.orderDate,
-    dueDate: purchase.dueDate,
-    status: purchase.status,
-    description: purchase.description,
-    weightNote: purchase.weightNote,
-    condition: purchase.condition ?? "",
-    paymentMethod: purchase.paymentMethod,
-    itemCount: purchase.itemCount,
-    total: purchase.total,
-    discount: purchase.discount,
-    grandTotal: purchase.grandTotal,
-    amountPaid: purchase.amountPaid,
-    amountReceivedOnOrder: purchase.amountReceivedOnOrder,
-    remaining: purchase.payable,
-    deletedAt: purchase.deletedAt,
-    items: purchase.items,
-    payments: purchase.payments,
-  };
-}
-
 function PurchasesRoute() {
   return (
     <DocumentsPage
@@ -68,10 +42,13 @@ function PurchasesRoute() {
         showCondition: true,
         allowDescriptionOnly: false,
         remainingLabel: "Payable",
-        showReceive: true,
         fetchParties: async () => {
           const records = await fetchAllPages((params) => vendorService.getAll(params));
-          return records.map((vendor) => ({ id: vendor.id, name: vendor.name }));
+          return records.map((vendor) => ({
+            id: vendor.id,
+            name: vendor.name,
+            company: vendor.company,
+          }));
         },
         fetchProducts: async () => {
           const records = await fetchAllPages((params) => productService.getAll(params));
@@ -84,14 +61,11 @@ function PurchasesRoute() {
         },
         fetchList: async (params: ListParams) => {
           const result = await purchaseService.getAll(params);
-          return { items: result.items.map(toViewData), total: result.total };
+          return { items: result.items.map(purchaseToView), total: result.total };
         },
-        fetchDetail: async (id: string) => toViewData(await purchaseService.getById(id)),
         create: (body: unknown) => purchaseService.create(body as never),
         update: (id: string, body: unknown) => purchaseService.update(id, body as never),
         softDelete: (id: string) => purchaseService.softDelete(id),
-        recordPayment: (id: string, body) => purchaseService.recordPayment(id, body),
-        receive: (id: string) => purchaseService.receive(id),
       }}
     />
   );

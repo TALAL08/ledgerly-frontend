@@ -14,6 +14,7 @@ export function DeleteRecordDialog({
   open,
   onOpenChange,
   recordLabel,
+  description = "This permanently removes the record from your workspace. This cannot be undone.",
   pending,
   error,
   onDelete,
@@ -21,6 +22,8 @@ export function DeleteRecordDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   recordLabel: string;
+  /** Replaces the default warning when deleting has other effects. */
+  description?: string;
   pending: boolean;
   error: string | null;
   onDelete: () => void;
@@ -31,7 +34,7 @@ export function DeleteRecordDialog({
         <AlertDialogHeader>
           <AlertDialogTitle className="text-[17px]">Delete {recordLabel}?</AlertDialogTitle>
           <AlertDialogDescription className="text-xs leading-5">
-            This permanently removes the record from your workspace. This cannot be undone.
+            {description}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (

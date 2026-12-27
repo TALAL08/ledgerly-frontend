@@ -20,6 +20,8 @@ export interface WorkspaceListRow {
   /** Shown in an extra column when the list sets `partyColumn`. */
   party?: string;
   partyDetail?: string | undefined;
+  /** Makes the customer or vendor name open their ledger. */
+  ledger?: { kind: "customer" | "vendor"; id: string | null } | undefined;
   /** Money movement for payments: "in" is received (customers), "out" is paid (vendors). */
   direction?: "in" | "out" | undefined;
 }
@@ -36,6 +38,7 @@ export interface DashboardActivityDto {
   reference: string;
   party: string;
   kind: "Sale" | "Purchase" | "Payment";
+  partyType?: "Customer" | "Vendor";
   date: string;
   status: string;
   amount: number;
@@ -47,23 +50,28 @@ export interface DashboardSummaryDto {
   outstandingReceivables: number;
   overdueInvoices: number;
   vendorPayables: number;
-  lowStockCount: number;
+  monthlyPurchases: number;
+  purchasesChangePercent: number;
   weeklySales: number[];
   weeklySalesAmount: number[];
   /** ISO dates (yyyy-mm-dd) matching weeklySalesAmount, oldest first; the last one is today. */
   weeklySalesDates?: string[];
   /** Sales over all of last month, which salesChangePercent compares this month against. */
   previousPeriodSales?: number;
+  previousPeriodPurchases: number;
   previousPeriodFrom?: string;
   previousPeriodTo?: string;
   recentActivity: DashboardActivityDto[];
   /** How many customers owe money; topReceivables holds at most the 50 largest. */
   receivableCustomerCount: number;
-  topReceivables: DashboardReceivableDto[];
+  topReceivables: DashboardBalanceDto[];
+  /** Same for vendors you owe. */
+  payableVendorCount: number;
+  topPayables: DashboardBalanceDto[];
   generatedAt: string;
 }
 
-export interface DashboardReceivableDto {
+export interface DashboardBalanceDto {
   id: string;
   name: string;
   company: string | null;

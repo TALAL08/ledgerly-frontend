@@ -6,12 +6,14 @@ import {
   BookOpenCheck,
   ChevronDown,
   CircleUserRound,
-  CreditCard,
+  BanknoteArrowDown,
+  BanknoteArrowUp,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
   Settings2,
+  Tags,
   ShoppingBag,
   TrendingDown,
   TrendingUp,
@@ -41,7 +43,9 @@ const navigationSections = [
       { label: "Customers", to: "/customers", icon: UsersRound },
       { label: "Vendors", to: "/vendors", icon: Truck },
       { label: "Products", to: "/products", icon: Package },
-      { label: "Payments", to: "/payments", icon: CreditCard },
+      { label: "Categories", to: "/categories", icon: Tags },
+      { label: "Customer payments", to: "/payments/customers", icon: BanknoteArrowDown },
+      { label: "Vendor payments", to: "/payments/vendors", icon: BanknoteArrowUp },
     ],
   },
   {
@@ -194,9 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <div className="min-w-0">
               <p className="truncate text-[13px] font-semibold">{pageTitle}</p>
-              <p className="hidden text-[11px] text-muted-foreground sm:block">
-                Ledgerly
-              </p>
+              <p className="hidden text-[11px] text-muted-foreground sm:block">Ledgerly</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5">

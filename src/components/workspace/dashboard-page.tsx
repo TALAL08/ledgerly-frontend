@@ -2,9 +2,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ArrowUpRightFromSquare,
-  CircleAlert,
   CreditCard,
-  Package,
   ReceiptText,
   RefreshCw,
   ShoppingCart,
@@ -13,11 +11,13 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { ledgerPath, PartyLink, type PartyKind } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
+import { useBill } from "@/components/workspace/bill-dialog";
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
 import type {
   DashboardActivityDto,
-  DashboardReceivableDto,
+  DashboardBalanceDto,
   DashboardSummaryDto,
 } from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
@@ -47,13 +47,19 @@ function statusClass(status: string): string {
   return "bg-warning/10 text-warning";
 }
 
-function activityPath(activity: DashboardActivityDto): "/sales" | "/purchases" | "/payments" {
+type RecordPath = "/sales" | "/purchases" | "/payments/customers" | "/payments/vendors";
+
+function activityPath(activity: DashboardActivityDto): RecordPath {
   if (activity.kind === "Sale") return "/sales";
   if (activity.kind === "Purchase") return "/purchases";
-  return "/payments";
+  return activity.partyType === "Vendor" ? "/payments/vendors" : "/payments/customers";
 }
 
-const RECEIVABLES_PREVIEW = 10;
+const BALANCES_PREVIEW = 10;
+
+function signedPercent(value: number): string {
+  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+}
 
 function formatUpdatedAt(iso: string): string {
   const date = new Date(iso);
@@ -96,8 +102,28 @@ export function DashboardPage({
     {
       label: "Sales this month",
       value: formatAmount(summary.monthlySales),
-      detail: `${summary.salesChangePercent > 0 ? "+" : ""}${summary.salesChangePercent.toFixed(1)}% vs ${lastMonth}`,
+      detail:
+        summary.previousPeriodSales === 0
+          ? `No sales in ${lastMonth}`
+          : `${signedPercent(summary.salesChangePercent)} vs ${lastMonth}`,
+      trend: summary.salesChangePercent,
+      good: "text-success",
+      bad: "text-destructive",
       icon: Wallet,
+      tone: "primary",
+    },
+    {
+      label: "Purchases this month",
+      value: formatAmount(summary.monthlyPurchases),
+      detail:
+        summary.previousPeriodPurchases === 0
+          ? `No purchases in ${lastMonth}`
+          : `${signedPercent(summary.purchasesChangePercent)} vs ${lastMonth}`,
+      // Buying more or less is neither good nor bad.
+      trend: summary.purchasesChangePercent,
+      good: "text-muted-foreground",
+      bad: "text-muted-foreground",
+      icon: ShoppingCart,
       tone: "primary",
     },
     {
@@ -110,18 +136,13 @@ export function DashboardPage({
     {
       label: "Vendor payables",
       value: formatAmount(summary.vendorPayables),
-      detail: "Across open purchases",
+      detail: `${summary.payableVendorCount} ${summary.payableVendorCount === 1 ? "vendor" : "vendors"} to pay`,
       icon: CreditCard,
       tone: "muted",
     },
-    {
-      label: "Low-stock products",
-      value: String(summary.lowStockCount),
-      detail: "Review before reordering",
-      icon: Package,
-      tone: "warning",
-    },
   ] as const;
+
+  const { openBill, billDialog } = useBill();
 
   return (
     <AppShell>
@@ -135,7 +156,7 @@ export function DashboardPage({
               Good to see you.
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Your sales, stock, and cash flow at a glance.
+              Your sales, purchases, dues, and payables at a glance.
             </p>
           </div>
           {onRefresh && (
@@ -163,7 +184,7 @@ export function DashboardPage({
         </section>
 
         <section aria-label="Business metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((metric, index) => {
+          {metrics.map((metric) => {
             const Icon = metric.icon;
             const toneClass =
               metric.tone === "warning"
@@ -187,15 +208,13 @@ export function DashboardPage({
                 </div>
                 <p className="mt-4 text-[24px] font-semibold tracking-[-0.04em]">{metric.value}</p>
                 <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  {index === 0 ? (
-                    salesUp ? (
-                      <ArrowUpRight aria-hidden="true" className="text-success" size={14} />
+                  {"trend" in metric &&
+                    metric.trend !== 0 &&
+                    (metric.trend > 0 ? (
+                      <ArrowUpRight aria-hidden="true" className={metric.good} size={14} />
                     ) : (
-                      <ArrowDownRight aria-hidden="true" className="text-destructive" size={14} />
-                    )
-                  ) : index === 3 ? (
-                    <ArrowDownRight aria-hidden="true" className="text-warning" size={14} />
-                  ) : null}
+                      <ArrowDownRight aria-hidden="true" className={metric.bad} size={14} />
+                    ))}
                   <span>{metric.detail}</span>
                 </div>
               </article>
@@ -302,41 +321,38 @@ export function DashboardPage({
                 to="/purchases"
                 icon={ShoppingCart}
                 title="Review purchases"
-                detail="Track stock coming in"
+                detail="Browse vendor bills"
               />
               <QuickAction
-                to="/payments"
+                to="/payments/customers"
                 icon={CreditCard}
-                title="Review payments"
-                detail="See recorded transactions"
+                title="Customer payments"
+                detail="Record money received"
               />
-            </div>
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-warning/20 bg-warning/10 p-3.5">
-              <CircleAlert aria-hidden="true" className="mt-0.5 shrink-0 text-warning" size={16} />
-              <div>
-                <p className="text-[11px] font-semibold text-foreground">Stock needs a look</p>
-                <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                  {summary.lowStockCount} products are at or below their reorder point.
-                </p>
-                <Link
-                  className="mt-2 inline-flex text-[10px] font-semibold text-primary"
-                  to="/products"
-                >
-                  Review products{" "}
-                  <span aria-hidden="true" className="ml-1">
-                    →
-                  </span>
-                </Link>
-              </div>
+              <QuickAction
+                to="/payments/vendors"
+                icon={CreditCard}
+                title="Vendor payments"
+                detail="Record money paid"
+              />
             </div>
           </article>
         </section>
 
-        <ReceivablesList
-          count={summary.receivableCustomerCount}
-          customers={summary.topReceivables}
-          total={summary.outstandingReceivables}
-        />
+        <section className="grid items-start gap-4 xl:grid-cols-2">
+          <BalancesList
+            count={summary.receivableCustomerCount}
+            kind="customer"
+            parties={summary.topReceivables}
+            total={summary.outstandingReceivables}
+          />
+          <BalancesList
+            count={summary.payableVendorCount}
+            kind="vendor"
+            parties={summary.topPayables}
+            total={summary.vendorPayables}
+          />
+        </section>
 
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
@@ -366,6 +382,12 @@ export function DashboardPage({
                 <Link
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition hover:bg-muted/50 sm:grid-cols-[minmax(0,1.2fr)_minmax(120px,0.8fr)_100px_125px] sm:px-6"
                   key={activity.id}
+                  onClick={(event) => {
+                    // Sales and purchases open their bill here; payments go to their screen.
+                    if (activity.kind === "Payment") return;
+                    event.preventDefault();
+                    openBill(activity.kind, activity.id);
+                  }}
                   to={activityPath(activity)}
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -401,88 +423,117 @@ export function DashboardPage({
           </div>
         </section>
       </div>
+      {billDialog}
     </AppShell>
   );
 }
 
-function ReceivablesList({
-  customers,
+const balancesCopy = {
+  customer: {
+    title: "Customers with receivables",
+    none: "No customer owes you money right now",
+    one: "customer owes",
+    many: "customers owe",
+    bar: "bg-warning/70",
+  },
+  vendor: {
+    title: "Vendors with payables",
+    none: "You owe no vendor money right now",
+    one: "vendor is owed",
+    many: "vendors are owed",
+    bar: "bg-primary/60",
+  },
+} as const;
+
+/** Customers who owe you, or vendors you owe, largest first. Names open their ledger. */
+function BalancesList({
+  kind,
+  parties,
   count,
   total,
 }: {
-  customers: DashboardReceivableDto[];
+  kind: PartyKind;
+  parties: DashboardBalanceDto[];
   count: number;
   total: number;
 }) {
+  const copy = balancesCopy[kind];
   const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? customers : customers.slice(0, RECEIVABLES_PREVIEW);
-  const largest = customers[0]?.balance ?? 0;
+  const shown = expanded ? parties : parties.slice(0, BALANCES_PREVIEW);
+  const largest = parties[0]?.balance ?? 0;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
       <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4 sm:px-6">
         <div>
-          <h2 className="text-[13px] font-semibold">Customers with receivables</h2>
+          <h2 className="text-[13px] font-semibold">{copy.title}</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">
             {count === 0
-              ? "No customer owes you money right now"
-              : `${count} ${count === 1 ? "customer owes" : "customers owe"} ${formatAmount(total)} · largest first`}
+              ? copy.none
+              : `${count} ${count === 1 ? copy.one : copy.many} ${formatAmount(total)} · largest first`}
           </p>
         </div>
-        <Link className="text-[11px] font-semibold text-primary hover:underline" to="/customers">
-          View customers
+        <Link
+          className="text-[11px] font-semibold text-primary hover:underline"
+          to={ledgerPath(kind)}
+        >
+          View all
         </Link>
       </div>
 
       {count > 0 && (
         <ol className="divide-y divide-border/60">
-          {shown.map((customer, index) => (
+          {shown.map((party, index) => (
             <li
               className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:grid-cols-[28px_minmax(0,1fr)_minmax(120px,0.6fr)_auto] sm:px-6"
-              key={customer.id}
+              key={party.id}
             >
               <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[12px] font-medium">{customer.name}</p>
-                {customer.company && (
+                <p className="truncate text-[12px] font-medium">
+                  <PartyLink id={party.id} kind={kind}>
+                    {party.name}
+                  </PartyLink>
+                </p>
+                {party.company && (
                   <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                    {customer.company}
+                    {party.company}
                   </p>
                 )}
               </div>
               <div aria-hidden="true" className="hidden h-1.5 rounded-full bg-muted sm:block">
                 <div
-                  className="h-full rounded-full bg-warning/70"
+                  className={`h-full rounded-full ${copy.bar}`}
                   style={{
-                    width: `${largest > 0 ? Math.max((customer.balance / largest) * 100, 2) : 0}%`,
+                    width: `${largest > 0 ? Math.max((party.balance / largest) * 100, 2) : 0}%`,
                   }}
                 />
               </div>
               <span className="text-right text-[12px] font-semibold tabular-nums">
-                {formatAmount(customer.balance)}
+                {formatAmount(party.balance)}
               </span>
             </li>
           ))}
         </ol>
       )}
 
-      {customers.length > RECEIVABLES_PREVIEW && (
+      {parties.length > BALANCES_PREVIEW && (
         <div className="flex items-center justify-between gap-3 border-t border-border/70 px-5 py-3 sm:px-6">
           <span className="text-[11px] text-muted-foreground">
             {expanded
-              ? count > customers.length
-                ? `Showing the ${customers.length} largest of ${count}`
+              ? count > parties.length
+                ? `Showing the ${parties.length} largest of ${count}`
                 : `Showing all ${count}`
-              : `Showing ${RECEIVABLES_PREVIEW} of ${count}`}
+              : `Showing ${BALANCES_PREVIEW} of ${count}`}
           </span>
           <button
             className="text-[11px] font-semibold text-primary hover:underline"
             onClick={() => setExpanded((value) => !value)}
             type="button"
           >
-            {expanded ? "Show less" : `Show ${count > customers.length ? "more" : "all"}`}
+            {expanded ? "Show less" : `Show ${count > parties.length ? "more" : "all"}`}
           </button>
         </div>
       )}
@@ -496,7 +547,7 @@ function QuickAction({
   title,
   detail,
 }: {
-  to: "/sales" | "/purchases" | "/payments";
+  to: RecordPath;
   icon: typeof ReceiptText;
   title: string;
   detail: string;

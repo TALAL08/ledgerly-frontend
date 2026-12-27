@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
+import { CategoryField } from "@/components/workspace/category-field";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
 import { ModuleListPage } from "@/components/workspace/module-list-page";
 import {
@@ -37,8 +38,9 @@ export const Route = createFileRoute("/products")({
 
 type ProductFormValues = Omit<
   ProductCreateRequest,
-  "stockQuantity" | "reorderLevel" | "unitPrice"
+  "categoryId" | "stockQuantity" | "reorderLevel" | "unitPrice"
 > & {
+  categoryId: string;
   stockQuantity: string;
   reorderLevel: string;
   unitPrice: string;
@@ -50,6 +52,7 @@ function validateProduct(values: ProductFormValues): ProductErrors {
   const errors: ProductErrors = {};
   if (!values.name.trim()) errors.name = "Name is required.";
   if (!values.sku.trim()) errors.sku = "SKU is required.";
+  if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (!(Number(values.stockQuantity) >= 0)) errors.stockQuantity = "Stock cannot be negative.";
   if (!(Number(values.reorderLevel) >= 0))
     errors.reorderLevel = "Reorder level cannot be negative.";
@@ -61,7 +64,7 @@ function toValues(product?: ProductDto): ProductFormValues {
   return {
     name: product?.name ?? "",
     sku: product?.sku ?? "",
-    category: product?.category ?? "",
+    categoryId: product?.categoryId ?? "",
     stockQuantity: product ? String(product.stockQuantity) : "0",
     reorderLevel: product ? String(product.reorderLevel) : "0",
     unitPrice: product ? String(product.unitPrice) : "0",
@@ -89,6 +92,7 @@ function ProductsRoute() {
     onSuccess: async () => {
       setFormOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["products"] });
+      await queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
   });
 
@@ -97,6 +101,7 @@ function ProductsRoute() {
     onSuccess: async () => {
       deleteState.close();
       await queryClient.invalidateQueries({ queryKey: ["products"] });
+      await queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
   });
 
@@ -138,7 +143,7 @@ function ProductsRoute() {
     const request: ProductCreateRequest = {
       name: values.name.trim(),
       sku: values.sku.trim(),
-      category: values.category.trim(),
+      categoryId: values.categoryId,
       stockQuantity: Math.max(0, Math.floor(Number(values.stockQuantity) || 0)),
       reorderLevel: Math.max(0, Math.floor(Number(values.reorderLevel) || 0)),
       unitPrice: Number(values.unitPrice) || 0,
@@ -168,7 +173,7 @@ function ProductsRoute() {
             id: product.id,
             primary: product.name,
             secondary: product.sku,
-            reference: product.category,
+            reference: product.category || "No category",
             activity: `${product.stockQuantity} units in stock`,
             status: product.status,
             amount: product.unitPrice,
@@ -206,9 +211,14 @@ function ProductsRoute() {
           <TextInput id="product-sku" placeholder="KIT-POUR-01" {...bind("sku")} />
           <FormFieldError id="product-sku-error" message={fieldError(errors.sku)} />
         </Field>
-        <Field hint="Optional grouping, e.g. Kitchen." id="product-category" label="Category">
-          <TextInput id="product-category" placeholder="Kitchen" {...bind("category")} />
-        </Field>
+        <CategoryField
+          error={fieldError(errors.categoryId)}
+          onChange={(categoryId) => {
+            setValues((previous) => ({ ...previous, categoryId }));
+            setErrors((previous) => ({ ...previous, categoryId: "" }));
+          }}
+          value={values.categoryId}
+        />
         <Field id="product-stock" label="Stock quantity">
           <TextInput id="product-stock" min="0" step="1" type="number" {...bind("stockQuantity")} />
           <FormFieldError id="product-stock-error" message={fieldError(errors.stockQuantity)} />

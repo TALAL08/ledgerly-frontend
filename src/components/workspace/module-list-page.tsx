@@ -10,12 +10,19 @@ import {
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
 
 import { ListPagination, ListSearchInput } from "@/components/common/list-controls";
+import { PartyLink } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
 import type { WorkspaceListRow, WorkspacePageData } from "@/types/common.types";
 import { formatAmount } from "@/utils/format";
 
 export type WorkspaceModuleKey =
-  "customers" | "vendors" | "products" | "sales" | "purchases" | "payments";
+  | "customers"
+  | "vendors"
+  | "products"
+  | "sales"
+  | "purchases"
+  | "customerPayments"
+  | "vendorPayments";
 
 const moduleCopy: Record<
   WorkspaceModuleKey,
@@ -46,10 +53,15 @@ const moduleCopy: Record<
     description: "Track supplier orders and the stock expected into your business.",
     amountLabel: "Total",
   },
-  payments: {
-    title: "Payments",
-    description: "Review money received from customers and paid to vendors.",
-    amountLabel: "Amount",
+  customerPayments: {
+    title: "Customer payments",
+    description: "Record and review money received from customers.",
+    amountLabel: "Received",
+  },
+  vendorPayments: {
+    title: "Vendor payments",
+    description: "Record and review money paid to vendors.",
+    amountLabel: "Paid",
   },
 };
 
@@ -189,12 +201,16 @@ export function ModuleListPage({
                 {data.rows.map((row) => (
                   <tr className="transition hover:bg-muted/35" key={row.id}>
                     <td className="px-6 py-4">
-                      <p className="text-[12px] font-semibold">{row.primary}</p>
+                      <p className="text-[12px] font-semibold">
+                        <RowName data={data} row={row} />
+                      </p>
                       <p className="mt-1 text-[10px] text-muted-foreground">{row.secondary}</p>
                     </td>
                     {data.partyColumn && (
                       <td className="px-4 py-4">
-                        <p className="text-[12px] font-medium">{row.party || "—"}</p>
+                        <p className="text-[12px] font-medium">
+                          <RowParty row={row} />
+                        </p>
                         {(row.partyDetail || row.direction) && (
                           <p className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
                             <DirectionBadge direction={row.direction} />
@@ -264,10 +280,14 @@ export function ModuleListPage({
               <article className="space-y-3 px-5 py-4" key={row.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-[12px] font-semibold">{row.primary}</p>
+                    <p className="truncate text-[12px] font-semibold">
+                      <RowName data={data} row={row} />
+                    </p>
                     {data.partyColumn && row.party && (
                       <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium">
-                        <span className="truncate">{row.party}</span>
+                        <span className="truncate">
+                          <RowParty row={row} />
+                        </span>
                         <DirectionBadge direction={row.direction} />
                         {row.partyDetail && (
                           <span className="shrink-0 text-[10px] font-normal text-muted-foreground">
@@ -368,6 +388,17 @@ export function ModuleListPage({
       </div>
     </AppShell>
   );
+}
+
+/** On customer and vendor lists the record itself is the party, so its name opens the ledger. */
+function RowName({ row, data }: { row: WorkspaceListRow; data: WorkspacePageData }) {
+  if (data.partyColumn || !row.ledger) return <>{row.primary}</>;
+  return <PartyLink {...row.ledger}>{row.primary}</PartyLink>;
+}
+
+function RowParty({ row }: { row: WorkspaceListRow }) {
+  if (!row.ledger) return <>{row.party || "—"}</>;
+  return <PartyLink {...row.ledger}>{row.party}</PartyLink>;
 }
 
 function MetricCard({

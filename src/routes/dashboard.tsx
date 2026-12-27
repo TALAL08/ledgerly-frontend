@@ -18,7 +18,7 @@ export const Route = createFileRoute("/dashboard")({
   notFoundComponent: RouteNotFoundState,
   head: createPageHead(
     "Overview",
-    "See Ledgerly sales, receivables, payables, and stock at a glance.",
+    "See Ledgerly sales, purchases, receivables, and payables at a glance.",
   ),
   component: DashboardRoute,
 });

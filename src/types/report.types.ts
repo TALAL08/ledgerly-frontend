@@ -1,5 +1,14 @@
 export type TransactionReportType = "sales" | "purchases" | "all";
 
+/** A product line on a report or ledger. Purchases with a known weight are priced per kg. */
+export interface ReportItemDto {
+  product: string;
+  quantity: number;
+  weightKg: number;
+  price: number;
+  priceUnit: "kg" | "unit";
+}
+
 export interface TransactionReportRowDto {
   id: string;
   kind: "Sale" | "Purchase";
@@ -12,6 +21,8 @@ export interface TransactionReportRowDto {
   paid: number;
   balance: number;
   status: string;
+  partyId: string | null;
+  items: ReportItemDto[];
 }
 
 export interface TransactionTotalsDto {

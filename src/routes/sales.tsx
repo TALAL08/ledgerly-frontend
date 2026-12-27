@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
-import { DocumentsPage, type DocumentViewData } from "@/components/workspace/documents-page";
+import { DocumentsPage } from "@/components/workspace/documents-page";
 import { createPageHead } from "@/lib/page-head";
 import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { requireSession } from "@/services/auth/authSession";
 import { customerService } from "@/services/customer/customerService";
 import { productService } from "@/services/product/productService";
 import { salesService } from "@/services/sales/salesService";
-import type { SalesInvoiceDto } from "@/types/sales.types";
+import { saleToView } from "@/services/workspace/documentView";
 import type { ListParams } from "@/types/common.types";
 
 export const Route = createFileRoute("/sales")({
@@ -27,32 +27,6 @@ export const Route = createFileRoute("/sales")({
   component: SalesRoute,
 });
 
-function toViewData(sale: SalesInvoiceDto): DocumentViewData {
-  return {
-    id: sale.id,
-    number: sale.invoiceNumber,
-    partyId: sale.customerId,
-    partyName: sale.customerName,
-    issueDate: sale.issueDate,
-    dueDate: sale.dueDate,
-    status: sale.status,
-    description: sale.description,
-    weightNote: sale.weightNote,
-    condition: "",
-    paymentMethod: sale.paymentMethod,
-    itemCount: sale.itemCount,
-    total: sale.total,
-    discount: sale.discount,
-    grandTotal: sale.grandTotal,
-    amountPaid: sale.amountPaid,
-    amountReceivedOnOrder: sale.amountReceivedOnOrder,
-    remaining: sale.receivable,
-    deletedAt: sale.deletedAt,
-    items: sale.items,
-    payments: sale.payments,
-  };
-}
-
 function SalesRoute() {
   return (
     <DocumentsPage
@@ -67,10 +41,13 @@ function SalesRoute() {
         partyRequired: false,
         allowDescriptionOnly: true,
         remainingLabel: "Receivable",
-        showReceive: false,
         fetchParties: async () => {
           const records = await fetchAllPages((params) => customerService.getAll(params));
-          return records.map((customer) => ({ id: customer.id, name: customer.name }));
+          return records.map((customer) => ({
+            id: customer.id,
+            name: customer.name,
+            company: customer.company,
+          }));
         },
         fetchProducts: async () => {
           const records = await fetchAllPages((params) => productService.getAll(params));
@@ -83,13 +60,11 @@ function SalesRoute() {
         },
         fetchList: async (params: ListParams) => {
           const result = await salesService.getAll(params);
-          return { items: result.items.map(toViewData), total: result.total };
+          return { items: result.items.map(saleToView), total: result.total };
         },
-        fetchDetail: async (id: string) => toViewData(await salesService.getById(id)),
         create: (body: unknown) => salesService.create(body as never),
         update: (id: string, body: unknown) => salesService.update(id, body as never),
         softDelete: (id: string) => salesService.softDelete(id),
-        recordPayment: (id: string, body) => salesService.recordPayment(id, body),
       }}
     />
   );

@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { auditService } from "@/services/audit/auditService";
+import { categoryService } from "@/services/category/categoryService";
 import { dashboardService } from "@/services/dashboard/dashboardService";
 import { customerService } from "@/services/customer/customerService";
 import { paymentService } from "@/services/payment/paymentService";
@@ -34,6 +35,13 @@ export const vendorPageQueryOptions = () =>
   queryOptions({
     queryKey: ["vendors", "page"],
     queryFn: () => vendorService.getPageData(),
+    staleTime,
+  });
+
+export const categoriesQueryOptions = () =>
+  queryOptions({
+    queryKey: ["categories"],
+    queryFn: () => categoryService.getAll(),
     staleTime,
   });
 

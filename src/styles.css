@@ -175,6 +175,15 @@
     padding: 2rem;
     overflow: visible;
   }
+  /* A bill opened over a report prints on its own. */
+  body:has(.bill-print) .report-print,
+  body:has(.bill-print) .report-print * {
+    visibility: hidden;
+  }
+  body:has(.bill-print) .bill-print,
+  body:has(.bill-print) .bill-print * {
+    visibility: visible;
+  }
   .no-print,
   .no-print * {
     display: none !important;

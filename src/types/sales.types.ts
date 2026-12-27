@@ -7,6 +7,7 @@ export interface DocumentItemDto {
   quantity: number;
   weightKg: number;
   unitPrice: number;
+  pricedByWeight: boolean;
   lineTotal: number;
 }
 
@@ -51,6 +52,8 @@ export interface DocumentItemRequest {
   quantity: number;
   weightKg?: number;
   unitPrice: number;
+  /** Purchases only: amount = weightKg × unitPrice. */
+  pricedByWeight?: boolean;
 }
 
 export interface SalesCreateRequest {

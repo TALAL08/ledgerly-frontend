@@ -16,6 +16,10 @@ export const endpoints = {
     ledger: (id: string) => `/vendors/${id}/ledger`,
     statement: (id: string) => `/vendors/${id}/statement`,
   },
+  categories: {
+    list: "/categories",
+    byId: (id: string) => `/categories/${id}`,
+  },
   products: {
     list: "/products",
     byId: (id: string) => `/products/${id}`,
@@ -33,6 +37,7 @@ export const endpoints = {
   },
   payments: {
     list: "/payments",
+    byId: (id: string) => `/payments/${id}`,
   },
   dashboard: {
     summary: "/dashboard/summary",

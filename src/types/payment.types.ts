@@ -16,7 +16,7 @@ export interface PaymentDto {
   method: "Bank transfer" | "Card" | "Cash" | "Cheque";
   status: "Completed" | "Pending" | "Failed" | "Deleted";
   amount: number;
-  /** Order = taken on a sales/purchase order, Invoice = recorded on a document, Manual = Payment Records. */
+  /** Order = taken on a sales/purchase order, Invoice = recorded on a document, Manual = entered on a payment screen. */
   source: "Order" | "Invoice" | "Manual";
   sourceDocumentId: string | null;
   sourceDocumentNumber: string | null;
@@ -24,6 +24,14 @@ export interface PaymentDto {
   /** Not yet applied to any document: customer credit / vendor advance. */
   unallocatedAmount: number;
   allocations: PaymentAllocationDto[];
+}
+
+export interface PaymentUpdateRequest {
+  /** null keeps the current party; only Manual payments can move to another one. */
+  partyId: string | null;
+  paymentDate: string;
+  method: PaymentDto["method"];
+  amount: number;
 }
 
 export interface PaymentCreateRequest {

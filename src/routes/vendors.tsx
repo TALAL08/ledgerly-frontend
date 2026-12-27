@@ -178,6 +178,7 @@ function VendorsRoute() {
             activity: vendor.lastActivityAt
               ? `Last purchase ${formatShortDate(vendor.lastActivityAt)}`
               : "No purchases yet",
+            ledger: { kind: "vendor", id: vendor.id },
             status: vendor.status,
             amount: vendor.balanceDue,
           })),

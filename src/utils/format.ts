@@ -8,6 +8,11 @@ export function formatAmount(amount: number): string {
   }).format(amount)}`;
 }
 
+/** Weight without a unit, down to the gram: 50, 50.5, 12.345. */
+export function formatKg(weight: number): string {
+  return new Intl.NumberFormat("en-PK", { maximumFractionDigits: 3 }).format(weight);
+}
+
 export function formatShortDate(value: string): string {
   const date = new Date(`${value}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return value;

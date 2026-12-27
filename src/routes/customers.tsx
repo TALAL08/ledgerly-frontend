@@ -180,6 +180,7 @@ function CustomersRoute() {
             activity: customer.lastActivityAt
               ? `Last order ${formatShortDate(customer.lastActivityAt)}`
               : "No orders yet",
+            ledger: { kind: "customer", id: customer.id },
             status: customer.status,
             amount: customer.balanceDue,
           })),

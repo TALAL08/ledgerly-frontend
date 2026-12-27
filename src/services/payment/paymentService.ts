@@ -1,7 +1,7 @@
 import { apiClient } from "@/services/api/apiClient";
 import { endpoints } from "@/services/api/endpoints";
 import type { ListParams, PaginatedResponse, WorkspacePageData } from "@/types/common.types";
-import type { PaymentCreateRequest, PaymentDto } from "@/types/payment.types";
+import type { PaymentCreateRequest, PaymentDto, PaymentUpdateRequest } from "@/types/payment.types";
 import { formatShortDate } from "@/utils/format";
 
 export const paymentService = {
@@ -31,5 +31,13 @@ export const paymentService = {
 
   create(data: PaymentCreateRequest): Promise<PaymentDto> {
     return apiClient.post(endpoints.payments.list, data);
+  },
+
+  update(id: string, data: PaymentUpdateRequest): Promise<PaymentDto> {
+    return apiClient.put(endpoints.payments.byId(id), data);
+  },
+
+  delete(id: string): Promise<void> {
+    return apiClient.delete(endpoints.payments.byId(id));
   },
 };
