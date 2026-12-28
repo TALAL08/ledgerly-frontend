@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
+import { LockedBalanceFields } from "@/components/workspace/locked-balance-fields";
 import { ModuleListPage } from "@/components/workspace/module-list-page";
 import {
   fieldError,
@@ -19,7 +20,7 @@ import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 import { vendorService } from "@/services/vendor/vendorService";
 import { formatShortDate } from "@/utils/format";
-import type { VendorCreateRequest, VendorDto } from "@/types/vendor.types";
+import type { VendorDto, VendorUpdateRequest } from "@/types/vendor.types";
 
 export const Route = createFileRoute("/vendors")({
   beforeLoad: () => requireSession("/vendors"),
@@ -60,7 +61,8 @@ function toValues(vendor?: VendorDto): VendorFormValues {
     company: vendor.company ?? "",
     phone: vendor.phone ?? "",
     status: vendor.status,
-    balanceDue: String(vendor.balanceDue),
+    // Only entered when adding; the edit form shows the balances locked.
+    balanceDue: "0",
   };
 }
 
@@ -90,8 +92,10 @@ function VendorsRoute() {
   const deleteState = useDeleteRecord();
 
   const save = useMutation({
-    mutationFn: (request: VendorCreateRequest) =>
-      editing ? vendorService.update(editing.id, request) : vendorService.create(request),
+    mutationFn: (request: VendorUpdateRequest) =>
+      editing
+        ? vendorService.update(editing.id, request)
+        : vendorService.create({ ...request, balanceDue: Number(values.balanceDue) || 0 }),
     onSuccess: async () => {
       setFormOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["vendors"] });
@@ -143,12 +147,11 @@ function VendorsRoute() {
     const nextErrors = validateVendor(values);
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
-    const request: VendorCreateRequest = {
+    const request: VendorUpdateRequest = {
       name: values.name.trim(),
       company: values.company.trim() || null,
       phone: values.phone.trim() || null,
       status: values.status,
-      balanceDue: Number(values.balanceDue) || 0,
     };
     save.mutate(request);
   }
@@ -228,16 +231,28 @@ function VendorsRoute() {
             <option value="Inactive">Inactive</option>
           </SelectInput>
         </Field>
-        <Field hint="Amount you owe the vendor." id="vendor-balance" label="Balance due">
-          <TextInput
-            id="vendor-balance"
-            min="0"
-            step="0.01"
-            type="number"
-            {...bind("balanceDue")}
+        {editing ? (
+          <LockedBalanceFields
+            balance={editing.balanceDue}
+            kind="vendor"
+            openingBalance={editing.openingBalance}
           />
-          <FormFieldError id="vendor-balance-error" message={fieldError(errors.balanceDue)} />
-        </Field>
+        ) : (
+          <Field
+            hint="What you already owe the vendor. Check it carefully: it can't be changed after saving."
+            id="vendor-balance"
+            label="Opening balance"
+          >
+            <TextInput
+              id="vendor-balance"
+              min="0"
+              step="0.01"
+              type="number"
+              {...bind("balanceDue")}
+            />
+            <FormFieldError id="vendor-balance-error" message={fieldError(errors.balanceDue)} />
+          </Field>
+        )}
       </RecordFormDialog>
 
       <DeleteRecordDialog

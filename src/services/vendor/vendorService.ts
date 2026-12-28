@@ -7,7 +7,7 @@ import type {
   WorkspacePageData,
 } from "@/types/common.types";
 import type { LedgerStatementDto } from "@/types/ledger-statement.types";
-import type { VendorCreateRequest, VendorDto } from "@/types/vendor.types";
+import type { VendorCreateRequest, VendorDto, VendorUpdateRequest } from "@/types/vendor.types";
 import { formatShortDate } from "@/utils/format";
 
 export const vendorService = {
@@ -49,7 +49,7 @@ export const vendorService = {
     return apiClient.post(endpoints.vendors.list, data);
   },
 
-  update(id: string, data: VendorCreateRequest): Promise<VendorDto> {
+  update(id: string, data: VendorUpdateRequest): Promise<VendorDto> {
     return apiClient.put(endpoints.vendors.byId(id), data);
   },
 

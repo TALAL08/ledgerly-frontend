@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { RouteErrorState, RouteNotFoundState } from "@/components/common/route-states";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
+import { LockedBalanceFields } from "@/components/workspace/locked-balance-fields";
 import { ModuleListPage } from "@/components/workspace/module-list-page";
 import {
   fieldError,
@@ -19,7 +20,7 @@ import { createPageHead } from "@/lib/page-head";
 import { requireSession } from "@/services/auth/authSession";
 import { customerService } from "@/services/customer/customerService";
 import { formatShortDate } from "@/utils/format";
-import type { CustomerCreateRequest, CustomerDto } from "@/types/customer.types";
+import type { CustomerDto, CustomerUpdateRequest } from "@/types/customer.types";
 
 export const Route = createFileRoute("/customers")({
   beforeLoad: () => requireSession("/customers"),
@@ -60,7 +61,8 @@ function toValues(customer?: CustomerDto): CustomerFormValues {
     company: customer.company ?? "",
     phone: customer.phone ?? "",
     status: customer.status,
-    balanceDue: String(customer.balanceDue),
+    // Only entered when adding; the edit form shows the balances locked.
+    balanceDue: "0",
   };
 }
 
@@ -90,8 +92,10 @@ function CustomersRoute() {
   const deleteState = useDeleteRecord();
 
   const save = useMutation({
-    mutationFn: (request: CustomerCreateRequest) =>
-      editing ? customerService.update(editing.id, request) : customerService.create(request),
+    mutationFn: (request: CustomerUpdateRequest) =>
+      editing
+        ? customerService.update(editing.id, request)
+        : customerService.create({ ...request, balanceDue: Number(values.balanceDue) || 0 }),
     onSuccess: async () => {
       setFormOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
@@ -144,12 +148,11 @@ function CustomersRoute() {
     const nextErrors = validateCustomer(values);
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
-    const request: CustomerCreateRequest = {
+    const request: CustomerUpdateRequest = {
       name: values.name.trim(),
       company: values.company.trim() || null,
       phone: values.phone.trim() || null,
       status: values.status,
-      balanceDue: Number(values.balanceDue) || 0,
     };
     save.mutate(request);
   }
@@ -230,16 +233,28 @@ function CustomersRoute() {
             <option value="Inactive">Inactive</option>
           </SelectInput>
         </Field>
-        <Field hint="Amount the customer owes." id="customer-balance" label="Balance due">
-          <TextInput
-            id="customer-balance"
-            min="0"
-            step="0.01"
-            type="number"
-            {...bind("balanceDue")}
+        {editing ? (
+          <LockedBalanceFields
+            balance={editing.balanceDue}
+            kind="customer"
+            openingBalance={editing.openingBalance}
           />
-          <FormFieldError id="customer-balance-error" message={fieldError(errors.balanceDue)} />
-        </Field>
+        ) : (
+          <Field
+            hint="What the customer already owes. Check it carefully: it can't be changed after saving."
+            id="customer-balance"
+            label="Opening balance"
+          >
+            <TextInput
+              id="customer-balance"
+              min="0"
+              step="0.01"
+              type="number"
+              {...bind("balanceDue")}
+            />
+            <FormFieldError id="customer-balance-error" message={fieldError(errors.balanceDue)} />
+          </Field>
+        )}
       </RecordFormDialog>
 
       <DeleteRecordDialog

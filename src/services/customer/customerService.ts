@@ -6,7 +6,11 @@ import type {
   PaginatedResponse,
   WorkspacePageData,
 } from "@/types/common.types";
-import type { CustomerCreateRequest, CustomerDto } from "@/types/customer.types";
+import type {
+  CustomerCreateRequest,
+  CustomerDto,
+  CustomerUpdateRequest,
+} from "@/types/customer.types";
 import type { LedgerStatementDto } from "@/types/ledger-statement.types";
 import { formatShortDate } from "@/utils/format";
 
@@ -49,7 +53,7 @@ export const customerService = {
     return apiClient.post(endpoints.customers.list, data);
   },
 
-  update(id: string, data: CustomerCreateRequest): Promise<CustomerDto> {
+  update(id: string, data: CustomerUpdateRequest): Promise<CustomerDto> {
     return apiClient.put(endpoints.customers.byId(id), data);
   },
 

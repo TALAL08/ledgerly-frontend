@@ -92,7 +92,11 @@ export function Field({ label, id, children, hint }: FieldProps) {
         {label}
       </label>
       {children}
-      {hint && <p className="mt-1 text-[10px] text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p className="mt-1 text-[10px] text-muted-foreground" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
