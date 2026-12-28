@@ -94,7 +94,12 @@ function VendorsRoute() {
   const save = useMutation({
     mutationFn: (request: VendorUpdateRequest) =>
       editing
-        ? vendorService.update(editing.id, request)
+        ? vendorService.update(
+            editing.id,
+            editing.openingBalance === undefined
+              ? { ...request, balanceDue: editing.balanceDue }
+              : request,
+          )
         : vendorService.create({ ...request, balanceDue: Number(values.balanceDue) || 0 }),
     onSuccess: async () => {
       setFormOpen(false);
@@ -234,6 +239,7 @@ function VendorsRoute() {
         {editing ? (
           <LockedBalanceFields
             balance={editing.balanceDue}
+            id={editing.id}
             kind="vendor"
             openingBalance={editing.openingBalance}
           />

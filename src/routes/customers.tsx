@@ -94,7 +94,12 @@ function CustomersRoute() {
   const save = useMutation({
     mutationFn: (request: CustomerUpdateRequest) =>
       editing
-        ? customerService.update(editing.id, request)
+        ? customerService.update(
+            editing.id,
+            editing.openingBalance === undefined
+              ? { ...request, balanceDue: editing.balanceDue }
+              : request,
+          )
         : customerService.create({ ...request, balanceDue: Number(values.balanceDue) || 0 }),
     onSuccess: async () => {
       setFormOpen(false);
@@ -236,6 +241,7 @@ function CustomersRoute() {
         {editing ? (
           <LockedBalanceFields
             balance={editing.balanceDue}
+            id={editing.id}
             kind="customer"
             openingBalance={editing.openingBalance}
           />
