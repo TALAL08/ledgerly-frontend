@@ -61,8 +61,8 @@ function toValues(customer?: CustomerDto): CustomerFormValues {
     company: customer.company ?? "",
     phone: customer.phone ?? "",
     status: customer.status,
-    // Only entered when adding; the edit form shows the balances locked.
-    balanceDue: "0",
+    // The opening balance; editable until the first sale or payment.
+    balanceDue: String(customer.openingBalance ?? 0),
   };
 }
 
@@ -98,7 +98,9 @@ function CustomersRoute() {
             editing.id,
             editing.openingBalance === undefined
               ? { ...request, balanceDue: editing.balanceDue }
-              : request,
+              : editing.canEditOpeningBalance
+                ? { ...request, openingBalance: Number(values.balanceDue) || 0 }
+                : request,
           )
         : customerService.create({ ...request, balanceDue: Number(values.balanceDue) || 0 }),
     onSuccess: async () => {
@@ -161,6 +163,17 @@ function CustomersRoute() {
     };
     save.mutate(request);
   }
+
+  const openingField = (
+    <Field
+      hint="What the customer already owes. You can correct it until the first sale or payment is recorded."
+      id="customer-balance"
+      label="Opening balance"
+    >
+      <TextInput id="customer-balance" min="0" step="0.01" type="number" {...bind("balanceDue")} />
+      <FormFieldError id="customer-balance-error" message={fieldError(errors.balanceDue)} />
+    </Field>
+  );
 
   return (
     <>
@@ -240,26 +253,16 @@ function CustomersRoute() {
         </Field>
         {editing ? (
           <LockedBalanceFields
-            balance={editing.balanceDue}
+            balance={
+              editing.canEditOpeningBalance ? Number(values.balanceDue) || 0 : editing.balanceDue
+            }
             id={editing.id}
             kind="customer"
             openingBalance={editing.openingBalance}
+            openingField={editing.canEditOpeningBalance ? openingField : undefined}
           />
         ) : (
-          <Field
-            hint="What the customer already owes. Check it carefully: it can't be changed after saving."
-            id="customer-balance"
-            label="Opening balance"
-          >
-            <TextInput
-              id="customer-balance"
-              min="0"
-              step="0.01"
-              type="number"
-              {...bind("balanceDue")}
-            />
-            <FormFieldError id="customer-balance-error" message={fieldError(errors.balanceDue)} />
-          </Field>
+          openingField
         )}
       </RecordFormDialog>
 
