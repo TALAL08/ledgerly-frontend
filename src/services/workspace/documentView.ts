@@ -1,6 +1,7 @@
 import { purchaseService } from "@/services/purchase/purchaseService";
 import { salesService } from "@/services/sales/salesService";
 import type { PurchaseDto } from "@/types/purchase.types";
+import type { ReportItemDto } from "@/types/report.types";
 import type { SalesInvoiceDto } from "@/types/sales.types";
 
 export type DocumentKind = "Sale" | "Purchase";
@@ -102,6 +103,24 @@ export function purchaseToView(purchase: PurchaseDto): DocumentViewData {
     items: purchase.items,
     payments: purchase.payments,
   };
+}
+
+/** Purchase lines as the purchase report shows them: per kg, also when recorded per bag. */
+export function purchaseReportItems(items: DocumentViewData["items"]): ReportItemDto[] {
+  return items
+    .map((item): ReportItemDto => {
+      const base = {
+        product: item.productName,
+        quantity: item.quantity,
+        weightKg: item.weightKg,
+      };
+      if (item.weightKg <= 0) return { ...base, price: item.unitPrice, priceUnit: "unit" };
+      const price = item.pricedByWeight
+        ? item.unitPrice
+        : Math.round((item.lineTotal / item.weightKg) * 100) / 100;
+      return { ...base, price, priceUnit: "kg" };
+    })
+    .sort((a, b) => a.product.localeCompare(b.product));
 }
 
 export async function fetchDocument(kind: DocumentKind, id: string): Promise<DocumentViewData> {

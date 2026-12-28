@@ -40,6 +40,7 @@ function PurchasesRoute() {
         partyType: "Vendor",
         partyRequired: true,
         showCondition: true,
+        showItems: true,
         allowDescriptionOnly: false,
         remainingLabel: "Payable",
         fetchParties: async () => {

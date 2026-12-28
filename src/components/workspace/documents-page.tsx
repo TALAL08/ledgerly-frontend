@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tansta
 import { CirclePlus, Eye, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
+import { ItemCells, ItemHeadings } from "@/components/common/item-cells";
 import { ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
 import { PartyLink } from "@/components/common/party-link";
 import { documentStatusTone as statusTone, useBill } from "@/components/workspace/bill-dialog";
 import { DeleteRecordDialog, useDeleteRecord } from "@/components/workspace/delete-record-dialog";
-import { paymentMethods } from "@/services/workspace/documentView";
+import { paymentMethods, purchaseReportItems } from "@/services/workspace/documentView";
 import { PartySelect } from "@/components/workspace/party-select";
 import {
   fieldError,
@@ -53,6 +54,8 @@ export interface DocumentsPageConfig {
   partyLabel: string;
   partyType: "Customer" | "Vendor";
   partyRequired: boolean;
+  /** Show product, kg and price per kg columns in the list. */
+  showItems?: boolean;
   /** Purchases record payment terms such as "2 MONTH AND 15 DAYS". */
   showCondition?: boolean;
   allowDescriptionOnly: boolean;
@@ -442,12 +445,15 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
 
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left">
+            <table
+              className={`w-full text-left ${config.showItems ? "min-w-[1080px]" : "min-w-[860px]"}`}
+            >
               <thead className="bg-muted/45">
                 <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                   <th className="px-6 py-3 font-semibold">Number</th>
                   <th className="px-4 py-3 font-semibold">{config.partyLabel}</th>
                   <th className="px-4 py-3 font-semibold">Date</th>
+                  {config.showItems && <ItemHeadings />}
                   {config.showCondition && <th className="px-4 py-3 font-semibold">Condition</th>}
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 text-right font-semibold">Grand total</th>
@@ -477,9 +483,10 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                         {row.partyName}
                       </PartyLink>
                     </td>
-                    <td className="px-4 py-4 text-[11px] text-muted-foreground">
+                    <td className="whitespace-nowrap px-4 py-4 text-[11px] text-muted-foreground">
                       {formatShortDate(row.issueDate)}
                     </td>
+                    {config.showItems && <ItemCells items={purchaseReportItems(row.items)} />}
                     {config.showCondition && (
                       <td className="max-w-[180px] truncate px-4 py-4 text-[11px] text-muted-foreground">
                         {row.condition || "—"}
@@ -492,10 +499,10 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                         {row.status}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-right text-[12px] font-semibold tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-4 text-right text-[12px] font-semibold tabular-nums">
                       {formatAmount(row.grandTotal)}
                     </td>
-                    <td className="px-4 py-4 text-right text-[12px] font-semibold tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-4 text-right text-[12px] font-semibold tabular-nums">
                       {formatAmount(row.remaining)}
                     </td>
                     <td className="px-6 py-3">
