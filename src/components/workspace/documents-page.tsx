@@ -37,6 +37,7 @@ export interface DocumentFormValues {
   issueDate: string;
   dueDate: string;
   discount: string;
+  labourPackingCost: string;
   paidAmount: string;
   paymentMethod: string;
   weightNote: string;
@@ -58,6 +59,8 @@ export interface DocumentsPageConfig {
   showItems?: boolean;
   /** Purchases record payment terms such as "2 MONTH AND 15 DAYS". */
   showCondition?: boolean;
+  /** Purchases can carry a labour and packing cost on top of the products. */
+  showLabourPackingCost?: boolean;
   allowDescriptionOnly: boolean;
   remainingLabel: "Receivable" | "Payable";
   fetchParties: () => Promise<Array<{ id: string; name: string; company?: string | null }>>;
@@ -101,6 +104,7 @@ function emptyValues(byWeight: boolean): DocumentFormValues {
     issueDate: new Date().toISOString().slice(0, 10),
     dueDate: "",
     discount: "",
+    labourPackingCost: "0",
     paidAmount: "",
     paymentMethod: CREDIT,
     weightNote: "",
@@ -115,6 +119,7 @@ interface DocumentFieldErrors {
   description?: string;
   descriptionTotal?: string;
   discount?: string;
+  labourPackingCost?: string;
   paidAmount?: string;
   lines: Record<
     string,
@@ -230,6 +235,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       issueDate: doc.issueDate,
       dueDate: doc.dueDate,
       discount: doc.discount ? String(doc.discount) : "",
+      labourPackingCost: String(doc.labourPackingCost),
       // The form edits only this order's own payment; money applied from other payments is kept.
       paidAmount: doc.amountReceivedOnOrder ? String(doc.amountReceivedOnOrder) : "",
       paymentMethod: doc.paymentMethod || CREDIT,
@@ -252,8 +258,13 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
 
   const itemsTotal = values.items.reduce((sum, line) => sum + lineTotalOf(line), 0);
   const discount = Number(values.discount) || 0;
+  const labourPackingCost = config.showLabourPackingCost
+    ? Number(values.labourPackingCost) || 0
+    : 0;
   const grandTotal =
-    (descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : itemsTotal) - discount;
+    (descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : itemsTotal) +
+    labourPackingCost -
+    discount;
   const isCredit = values.paymentMethod === CREDIT;
   const paidAmount = isCredit ? 0 : Number(values.paidAmount) || 0;
   const editingDoc = editingId ? rows.find((row) => row.id === editingId) : undefined;
@@ -284,6 +295,8 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       }
     }
     if (Number(v.discount) < 0) errors.discount = "Discount cannot be negative.";
+    if (Number(v.labourPackingCost) < 0)
+      errors.labourPackingCost = "Labour & packing cost cannot be negative.";
     if (Number(v.paidAmount) < 0) errors.paidAmount = "Amount cannot be negative.";
     else if (Number(v.paidAmount) > 0 && Number(v.paidAmount) > grandTotal - otherApplied + 0.001)
       errors.paidAmount =
@@ -310,7 +323,13 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       Object.values(line).some(Boolean),
     );
 
-    if (Object.keys(nextErrors.lines).length > 0 || lineErrors || nextErrors.paidAmount) return;
+    if (
+      Object.keys(nextErrors.lines).length > 0 ||
+      lineErrors ||
+      nextErrors.paidAmount ||
+      nextErrors.labourPackingCost
+    )
+      return;
 
     saveMutation.mutate({
       partyId: values.partyId || undefined,
@@ -321,6 +340,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
       paidAmount: isCredit ? 0 : Number(values.paidAmount) || 0,
       paymentMethod: values.paymentMethod,
       weightNote: values.weightNote.trim(),
+      ...(config.showLabourPackingCost ? { labourPackingCost } : {}),
       ...(config.showCondition ? { condition: values.condition.trim() } : {}),
       totalAmount: descriptionOnlyMode ? Number(values.descriptionTotal) || 0 : undefined,
       items: descriptionOnlyMode ? [] : items,
@@ -446,7 +466,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
         <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <div className="overflow-x-auto">
             <table
-              className={`w-full text-left ${config.showItems ? "min-w-[1080px]" : "min-w-[860px]"}`}
+              className={`w-full text-left ${config.showItems ? "min-w-[1180px]" : "min-w-[860px]"}`}
             >
               <thead className="bg-muted/45">
                 <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
@@ -454,6 +474,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                   <th className="px-4 py-3 font-semibold">{config.partyLabel}</th>
                   <th className="px-4 py-3 font-semibold">Date</th>
                   {config.showItems && <ItemHeadings />}
+                  {config.showLabourPackingCost && (
+                    <th className="px-4 py-3 text-right font-semibold">Labour &amp; packing</th>
+                  )}
                   {config.showCondition && <th className="px-4 py-3 font-semibold">Condition</th>}
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 text-right font-semibold">Grand total</th>
@@ -487,6 +510,11 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                       {formatShortDate(row.issueDate)}
                     </td>
                     {config.showItems && <ItemCells items={purchaseReportItems(row.items)} />}
+                    {config.showLabourPackingCost && (
+                      <td className="whitespace-nowrap px-4 py-4 text-right text-[12px] tabular-nums">
+                        {row.labourPackingCost ? formatAmount(row.labourPackingCost) : "—"}
+                      </td>
+                    )}
                     {config.showCondition && (
                       <td className="max-w-[180px] truncate px-4 py-4 text-[11px] text-muted-foreground">
                         {row.condition || "—"}
@@ -1003,7 +1031,32 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div
+                className={`grid gap-4 ${config.showLabourPackingCost ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+              >
+                {config.showLabourPackingCost && (
+                  <Field
+                    hint="Added to the purchase total."
+                    id="doc-labour-packing"
+                    label="Labour & packing cost"
+                  >
+                    <input
+                      className={`${inputClasses} ${fieldErrors.labourPackingCost ? invalidInputClasses : ""}`}
+                      id="doc-labour-packing"
+                      min="0"
+                      onChange={(event) =>
+                        setValues((v) => ({ ...v, labourPackingCost: event.target.value }))
+                      }
+                      step="0.01"
+                      type="number"
+                      value={values.labourPackingCost}
+                    />
+                    <FormFieldError
+                      id="doc-labour-packing-error"
+                      message={fieldError(fieldErrors.labourPackingCost)}
+                    />
+                  </Field>
+                )}
                 <Field hint="Optional." id="doc-discount" label="Discount">
                   <input
                     className={`${inputClasses} ${fieldErrors.discount ? invalidInputClasses : ""}`}

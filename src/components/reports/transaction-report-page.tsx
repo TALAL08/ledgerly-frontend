@@ -177,7 +177,7 @@ function ReportBody({
   const { openBill, billDialog } = useBill();
   // The sales report has no product columns; its bills open with a click.
   const showItems = type !== "sales";
-  const columns = 9 + (type === "all" ? 1 : 0) + (showItems ? 3 : 0);
+  const columns = 9 + (type === "all" ? 1 : 0) + (showItems ? 4 : 0);
   return (
     <>
       {billDialog}
@@ -223,7 +223,7 @@ function ReportBody({
 
       <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <div className="overflow-x-auto">
-          <table className={`w-full text-left ${showItems ? "min-w-[1180px]" : "min-w-[820px]"}`}>
+          <table className={`w-full text-left ${showItems ? "min-w-[1280px]" : "min-w-[820px]"}`}>
             <thead className="bg-muted/45">
               <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 <th className="px-5 py-3 font-semibold">Date</th>
@@ -231,6 +231,9 @@ function ReportBody({
                 <th className="px-4 py-3 font-semibold">Number</th>
                 <th className="px-4 py-3 font-semibold">{partyLabel}</th>
                 {showItems && <ItemHeadings />}
+                {showItems && (
+                  <th className="px-4 py-3 text-right font-semibold">Labour &amp; packing</th>
+                )}
                 <th className="px-4 py-3 text-right font-semibold">Total</th>
                 <th className="px-4 py-3 text-right font-semibold">Discount</th>
                 <th className="px-4 py-3 text-right font-semibold">Net</th>
@@ -334,6 +337,11 @@ function ReportRow({
         </PartyLink>
       </td>
       {showItems && <ItemCells items={row.items} />}
+      {showItems && (
+        <td className="px-4 py-3 text-right text-[12px] tabular-nums">
+          {row.labourPackingCost ? formatAmount(row.labourPackingCost) : ""}
+        </td>
+      )}
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">{formatAmount(row.total)}</td>
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">
         {row.discount === 0 ? "" : formatAmount(row.discount)}
@@ -435,6 +443,7 @@ function downloadCsv(data: TransactionReportDto, title: string, partyLabel: stri
     "Product",
     "Kg",
     "Price",
+    "Labour & packing",
     "Total",
     "Discount",
     "Net",
@@ -452,6 +461,7 @@ function downloadCsv(data: TransactionReportDto, title: string, partyLabel: stri
       row.items.map((item) => item.product).join("; "),
       row.items.map((item) => item.weightKg || "").join("; "),
       row.items.map(itemPrice).join("; "),
+      row.labourPackingCost ?? 0,
       row.total,
       row.discount,
       row.net,

@@ -23,6 +23,8 @@ export interface DocumentViewData {
   paymentMethod: string;
   itemCount: number;
   total: number;
+  /** Purchases only; already included in total. */
+  labourPackingCost: number;
   discount: number;
   grandTotal: number;
   /** Every payment applied to the document, from any screen. */
@@ -68,6 +70,7 @@ export function saleToView(sale: SalesInvoiceDto): DocumentViewData {
     paymentMethod: sale.paymentMethod,
     itemCount: sale.itemCount,
     total: sale.total,
+    labourPackingCost: 0,
     discount: sale.discount,
     grandTotal: sale.grandTotal,
     amountPaid: sale.amountPaid,
@@ -94,6 +97,7 @@ export function purchaseToView(purchase: PurchaseDto): DocumentViewData {
     paymentMethod: purchase.paymentMethod,
     itemCount: purchase.itemCount,
     total: purchase.total,
+    labourPackingCost: purchase.labourPackingCost ?? 0,
     discount: purchase.discount,
     grandTotal: purchase.grandTotal,
     amountPaid: purchase.amountPaid,

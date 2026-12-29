@@ -22,6 +22,8 @@ export interface PurchaseDto {
   itemCount: number;
   status: DocumentStatus | "Received";
   discount: number;
+  /** Labour and packing; already included in total. */
+  labourPackingCost?: number;
   total: number;
   grandTotal: number;
   amountPaid: number;
@@ -51,6 +53,7 @@ export interface PurchaseCreateRequest {
   issueDate?: string;
   dueDate?: string;
   discount?: number;
+  labourPackingCost?: number;
   paidAmount?: number;
   totalAmount?: number;
   paymentMethod?: string;

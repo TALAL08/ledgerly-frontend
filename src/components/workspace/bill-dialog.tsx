@@ -199,8 +199,16 @@ function BillDialog({
               <div className="ml-auto max-w-[240px] space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="tabular-nums">{formatAmount(view.total)}</span>
+                  <span className="tabular-nums">
+                    {formatAmount(view.total - view.labourPackingCost)}
+                  </span>
                 </div>
+                {kind === "Purchase" && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Labour &amp; packing</span>
+                    <span className="tabular-nums">{formatAmount(view.labourPackingCost)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Discount</span>
                   <span className="tabular-nums">− {formatAmount(view.discount)}</span>

@@ -16,6 +16,8 @@ export interface TransactionReportRowDto {
   date: string;
   party: string;
   total: number;
+  /** Purchases only; already included in total. */
+  labourPackingCost?: number;
   discount: number;
   net: number;
   paid: number;
