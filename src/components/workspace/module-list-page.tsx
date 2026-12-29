@@ -9,10 +9,12 @@ import {
 } from "lucide-react";
 import { getConfiguredCurrency } from "@/services/api/apiConfig";
 
+import { DateRangePresets, NoRecordsForDates } from "@/components/common/date-range-presets";
 import { ListPagination, ListSearchInput } from "@/components/common/list-controls";
 import { PartyLink } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
 import type { WorkspaceListRow, WorkspacePageData } from "@/types/common.types";
+import { allDates, type DateRange } from "@/utils/date-ranges";
 import { formatAmount } from "@/utils/format";
 
 export type WorkspaceModuleKey =
@@ -90,6 +92,12 @@ export interface ModuleListSearch {
   placeholder: string;
 }
 
+/** Only for lists of dated records, such as payments. */
+export interface ModuleListDates {
+  value: DateRange;
+  onChange: (value: DateRange) => void;
+}
+
 export interface ModuleListPagination {
   page: number;
   pageSize: number;
@@ -101,15 +109,18 @@ export function ModuleListPage({
   data,
   crud,
   search,
+  dates,
   pagination,
 }: {
   module: WorkspaceModuleKey;
   data: WorkspacePageData;
   crud?: ModuleListCrud;
   search?: ModuleListSearch;
+  dates?: ModuleListDates;
   pagination?: ModuleListPagination;
 }) {
   const copy = moduleCopy[module];
+  const dated = Boolean(dates?.value.from || dates?.value.to);
 
   return (
     <AppShell>
@@ -145,7 +156,7 @@ export function ModuleListPage({
             icon={ListChecks}
             label="Records"
             value={String(data.total)}
-            detail="Total saved"
+            detail={dated ? "For the selected dates" : "Total saved"}
           />
           <MetricCard
             icon={CirclePlus}
@@ -156,13 +167,39 @@ export function ModuleListPage({
         </section>
 
         {search && (
-          <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+          <section className="space-y-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
             <ListSearchInput
               id={`${module}-search`}
               onChange={search.onChange}
               placeholder={search.placeholder}
               value={search.value}
             />
+            {dates && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(["from", "to"] as const).map((key) => (
+                    <div key={key}>
+                      <label
+                        className="mb-1.5 block text-xs font-semibold"
+                        htmlFor={`${module}-${key}`}
+                      >
+                        {key === "from" ? "From" : "To"}
+                      </label>
+                      <input
+                        className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25"
+                        id={`${module}-${key}`}
+                        onChange={(event) =>
+                          dates.onChange({ ...dates.value, [key]: event.target.value })
+                        }
+                        type="date"
+                        value={dates.value[key]}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <DateRangePresets allowAll onSelect={dates.onChange} value={dates.value} />
+              </>
+            )}
           </section>
         )}
 
@@ -359,7 +396,11 @@ export function ModuleListPage({
             ))}
           </div>
 
+          {data.rows.length === 0 && dates && dated && (
+            <NoRecordsForDates onShowAll={() => dates.onChange(allDates.range())} />
+          )}
           {data.rows.length === 0 &&
+            !dated &&
             (search?.value.trim() ? (
               <div className="px-6 py-14 text-center">
                 <p className="text-sm font-semibold">No matches</p>

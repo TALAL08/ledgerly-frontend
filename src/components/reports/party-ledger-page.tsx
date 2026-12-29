@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, FileSpreadsheet, Loader2, Printer, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
+import { DateRangePresets } from "@/components/common/date-range-presets";
 import { ItemCells, ItemHeadings } from "@/components/common/item-cells";
 import { ledgerPath } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
@@ -19,12 +20,8 @@ import {
   exportStatementPdf,
   type LedgerPartyKind,
 } from "@/utils/ledger-statement-export";
+import { type DateRange, todayRange } from "@/utils/date-ranges";
 import { formatAmount, formatShortDate } from "@/utils/format";
-
-const today = new Date();
-const firstOfYear = new Date(today.getFullYear(), 0, 1);
-const toIso = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 const partyCopy: Record<
   LedgerPartyKind,
@@ -62,8 +59,7 @@ export function PartyLedgerPage({
 }) {
   const copy = partyCopy[kind];
   const navigate = useNavigate();
-  const [from, setFrom] = useState(toIso(firstOfYear));
-  const [to, setTo] = useState(toIso(today));
+  const [{ from, to }, setDates] = useState(() => todayRange());
   // The range the statement on screen was built for; the inputs may already show another one.
   const [range, setRange] = useState({ from, to });
   const [rangeError, setRangeError] = useState<string | null>(null);
@@ -109,6 +105,12 @@ export function PartyLedgerPage({
     if (error) return;
     if (from === range.from && to === range.to) void statementQuery.refetch();
     else setRange({ from, to });
+  }
+
+  function applyPreset(next: DateRange) {
+    setRangeError(null);
+    setDates(next);
+    setRange(next);
   }
 
   const customers = customersQuery.data ?? [];
@@ -168,10 +170,16 @@ export function PartyLedgerPage({
               error={null}
               id="ledger-from"
               label="From date"
-              onChange={setFrom}
+              onChange={(value) => setDates((current) => ({ ...current, from: value }))}
               value={from}
             />
-            <DateField error={null} id="ledger-to" label="To date" onChange={setTo} value={to} />
+            <DateField
+              error={null}
+              id="ledger-to"
+              label="To date"
+              onChange={(value) => setDates((current) => ({ ...current, to: value }))}
+              value={to}
+            />
             <div className="flex items-end">
               <button
                 className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-[13px] font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
@@ -185,6 +193,9 @@ export function PartyLedgerPage({
                 Generate
               </button>
             </div>
+          </div>
+          <div className="mt-3">
+            <DateRangePresets onSelect={applyPreset} value={range} />
           </div>
           {actionError && (
             <p className="mt-3 text-[12px] text-destructive" role="alert">

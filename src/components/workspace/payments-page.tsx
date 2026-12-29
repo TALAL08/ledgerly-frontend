@@ -31,6 +31,7 @@ import { fetchAllPages } from "@/services/api/fetchAllPages";
 import { paymentService } from "@/services/payment/paymentService";
 import { customerService } from "@/services/customer/customerService";
 import { vendorService } from "@/services/vendor/vendorService";
+import { type DateRange, todayRange } from "@/utils/date-ranges";
 import { formatAmount, formatShortDate } from "@/utils/format";
 import type { ListParams } from "@/types/common.types";
 import { useDeleteRecord } from "@/components/workspace/use-delete-record";
@@ -58,7 +59,12 @@ const screenCopy = {
 } as const;
 
 // Newest first, so a payment just taken on an order or recorded here is always on the first page.
-const paymentSort = (partyType: PartyType): ListParams => ({ sortOrder: "desc", partyType });
+const paymentFilter = (partyType: PartyType, dates: DateRange): ListParams => ({
+  sortOrder: "desc",
+  partyType,
+  from: dates.from || undefined,
+  to: dates.to || undefined,
+});
 
 const paymentListQuery = (params: ListParams) => ({
   queryKey: ["payments", "list", params],
@@ -79,7 +85,11 @@ const allPartiesQuery = (partyType: PartyType) => ({
 export function loadPaymentsPage(queryClient: QueryClient, partyType: PartyType) {
   return Promise.all([
     queryClient.ensureQueryData(
-      paymentListQuery({ ...paymentSort(partyType), page: 1, pageSize: LIST_PAGE_SIZE }),
+      paymentListQuery({
+        ...paymentFilter(partyType, todayRange()),
+        page: 1,
+        pageSize: LIST_PAGE_SIZE,
+      }),
     ),
     queryClient.ensureQueryData(allPartiesQuery(partyType)),
   ]);
@@ -143,7 +153,8 @@ function validatePayment(
 export function PaymentsPage({ partyType }: { partyType: PartyType }) {
   const copy = screenCopy[partyType];
   const queryClient = useQueryClient();
-  const list = useListState(paymentSort(partyType));
+  const [dates, setDates] = useState(() => todayRange());
+  const list = useListState(paymentFilter(partyType, dates));
   const { data } = useSuspenseQuery(paymentListQuery(list.params));
   const { data: parties } = useSuspenseQuery(allPartiesQuery(partyType));
 
@@ -250,6 +261,13 @@ export function PaymentsPage({ partyType }: { partyType: PartyType }) {
           value: list.search,
           onChange: list.setSearch,
           placeholder: `Search by ${copy.noun} name, or reference`,
+        }}
+        dates={{
+          value: dates,
+          onChange: (next) => {
+            setDates(next);
+            list.setPage(1);
+          },
         }}
         pagination={{ page: list.page, pageSize: list.pageSize, onPageChange: list.setPage }}
         crud={{

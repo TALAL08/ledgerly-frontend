@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tansta
 import { CirclePlus, Eye, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
+import { DateRangePresets, NoRecordsForDates } from "@/components/common/date-range-presets";
 import { ItemCells, ItemHeadings } from "@/components/common/item-cells";
 import { ListSearchInput } from "@/components/common/list-controls";
 import { AppShell } from "@/components/layout/app-shell";
@@ -19,6 +20,7 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { DocumentViewData } from "@/services/workspace/documentView";
 import type { ListParams } from "@/types/common.types";
+import { allDates, type DateRange, todayRange } from "@/utils/date-ranges";
 import { formatAmount, formatShortDate } from "@/utils/format";
 
 export interface DocumentLine {
@@ -101,7 +103,7 @@ function emptyValues(byWeight: boolean): DocumentFormValues {
   return {
     partyId: "",
     description: "",
-    issueDate: new Date().toISOString().slice(0, 10),
+    issueDate: todayRange().from,
     dueDate: "",
     discount: "",
     labourPackingCost: "0",
@@ -142,9 +144,13 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [partyId, setPartyId] = useState("");
   const [status, setStatus] = useState("All");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [{ from, to }, setDates] = useState(() => todayRange());
   const [page, setPage] = useState(1);
+
+  function changeDates(next: DateRange) {
+    setDates(next);
+    setPage(1);
+  }
 
   // Deferred so the current rows stay on screen while a new search or filter loads.
   const listParams: ListParams = useDeferredValue({
@@ -428,10 +434,7 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
               <input
                 className={inputClasses}
                 id="doc-from"
-                onChange={(event) => {
-                  setFrom(event.target.value);
-                  setPage(1);
-                }}
+                onChange={(event) => changeDates({ from: event.target.value, to })}
                 type="date"
                 value={from}
               />
@@ -443,15 +446,13 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
               <input
                 className={inputClasses}
                 id="doc-to"
-                onChange={(event) => {
-                  setTo(event.target.value);
-                  setPage(1);
-                }}
+                onChange={(event) => changeDates({ from, to: event.target.value })}
                 type="date"
                 value={to}
               />
             </div>
           </div>
+          <DateRangePresets allowAll onSelect={changeDates} value={{ from, to }} />
         </section>
 
         {saveMutation.isError && !formOpen && (
@@ -571,7 +572,10 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
             </table>
           </div>
 
-          {rows.length === 0 && (
+          {rows.length === 0 && (from || to) && (
+            <NoRecordsForDates onShowAll={() => changeDates(allDates.range())} />
+          )}
+          {rows.length === 0 && !from && !to && (
             <div className="px-6 py-14 text-center">
               <p className="text-sm font-semibold">Nothing here yet</p>
               <p className="mt-1 text-xs text-muted-foreground">

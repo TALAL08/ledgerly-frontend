@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
+import { DateRangePresets } from "@/components/common/date-range-presets";
 import { ItemCells, ItemHeadings, itemPrice } from "@/components/common/item-cells";
 import { PartyLink } from "@/components/common/party-link";
 import { AppShell } from "@/components/layout/app-shell";
@@ -13,6 +14,7 @@ import type {
   TransactionReportType,
   TransactionTotalsDto,
 } from "@/types/report.types";
+import { todayRange } from "@/utils/date-ranges";
 import { formatAmount, formatShortDate } from "@/utils/format";
 
 const copy: Record<TransactionReportType, { title: string; intro: string; party: string }> = {
@@ -33,38 +35,9 @@ const copy: Record<TransactionReportType, { title: string; intro: string; party:
   },
 };
 
-const toIso = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-function defaultRange(): { from: string; to: string } {
-  const today = new Date();
-  return { from: toIso(new Date(today.getFullYear(), today.getMonth(), 1)), to: toIso(today) };
-}
-
-const presets: { label: string; range: () => { from: string; to: string } }[] = [
-  { label: "This month", range: defaultRange },
-  {
-    label: "Last month",
-    range: () => {
-      const today = new Date();
-      return {
-        from: toIso(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
-        to: toIso(new Date(today.getFullYear(), today.getMonth(), 0)),
-      };
-    },
-  },
-  {
-    label: "This year",
-    range: () => {
-      const today = new Date();
-      return { from: toIso(new Date(today.getFullYear(), 0, 1)), to: toIso(today) };
-    },
-  },
-];
-
 export function TransactionReportPage({ type }: { type: TransactionReportType }) {
   const text = copy[type];
-  const [draft, setDraft] = useState(defaultRange);
+  const [draft, setDraft] = useState(() => todayRange());
   const [applied, setApplied] = useState(draft);
   const [rangeError, setRangeError] = useState<string | null>(null);
   const report = useQuery(transactionReportQueryOptions(type, applied.from, applied.to));
@@ -132,17 +105,8 @@ export function TransactionReportPage({ type }: { type: TransactionReportType })
               </button>
             </div>
           </form>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {presets.map((preset) => (
-              <button
-                className="rounded-full border border-border bg-background px-3 py-1 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                key={preset.label}
-                onClick={() => apply(preset.range())}
-                type="button"
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div className="mt-3">
+            <DateRangePresets onSelect={apply} value={applied} />
           </div>
           {(rangeError || report.error) && (
             <p className="mt-3 text-[12px] text-destructive" role="alert">
