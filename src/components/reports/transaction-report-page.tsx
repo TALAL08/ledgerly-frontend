@@ -14,6 +14,7 @@ import type {
   TransactionReportType,
   TransactionTotalsDto,
 } from "@/types/report.types";
+import { downloadCsvFile } from "@/utils/csv";
 import { todayRange } from "@/utils/date-ranges";
 import { formatAmount, formatShortDate } from "@/utils/format";
 
@@ -344,7 +345,7 @@ function TotalsTiles({ totals, paidLabel }: { totals: TransactionTotalsDto; paid
   );
 }
 
-function Tile({
+export function Tile({
   label,
   value,
   text,
@@ -367,7 +368,7 @@ function Tile({
   );
 }
 
-function DateField({
+export function DateField({
   id,
   label,
   value,
@@ -395,10 +396,6 @@ function DateField({
 }
 
 function downloadCsv(data: TransactionReportDto, title: string, partyLabel: string): void {
-  const cell = (value: string | number): string => {
-    const text = String(value);
-    return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-  };
   const header = [
     "Date",
     "Type",
@@ -433,12 +430,9 @@ function downloadCsv(data: TransactionReportDto, title: string, partyLabel: stri
       row.balance,
       row.status,
     ]),
-  ].map((line) => line.map(cell).join(","));
-  const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${data.from}-to-${data.to}.csv`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  ];
+  downloadCsvFile(
+    `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${data.from}-to-${data.to}.csv`,
+    lines,
+  );
 }

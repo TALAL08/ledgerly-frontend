@@ -47,6 +47,7 @@ export const endpoints = {
     purchases: "/reports/purchases",
     outstanding: "/reports/outstanding",
     transactions: "/reports/transactions",
+    productPurchases: "/reports/product-purchases",
   },
   settings: "/settings",
   users: {

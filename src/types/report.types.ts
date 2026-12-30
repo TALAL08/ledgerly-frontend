@@ -2,6 +2,7 @@ export type TransactionReportType = "sales" | "purchases" | "all";
 
 /** A product line on a report or ledger. Purchases with a known weight are priced per kg. */
 export interface ReportItemDto {
+  productId?: string | null;
   product: string;
   quantity: number;
   weightKg: number;
@@ -25,6 +26,29 @@ export interface TransactionReportRowDto {
   status: string;
   partyId: string | null;
   items: ReportItemDto[];
+}
+
+/** One product line of a purchase, before the order's labour, packing and discount. */
+export interface ProductPurchaseRowDto extends ReportItemDto {
+  documentId: string;
+  number: string;
+  date: string;
+  partyId: string | null;
+  party: string;
+  productId: string;
+  amount: number;
+}
+
+export interface ProductPurchaseReportDto {
+  rows: ProductPurchaseRowDto[];
+  summary: {
+    purchases: number;
+    quantity: number;
+    weightKg: number;
+    amount: number;
+    /** Only lines with a weight count; null when there are none. */
+    averagePricePerKg: number | null;
+  };
 }
 
 export interface TransactionTotalsDto {

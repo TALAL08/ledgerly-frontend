@@ -22,6 +22,8 @@ export interface WorkspaceListRow {
   partyDetail?: string | undefined;
   /** Makes the customer or vendor name open their ledger. */
   ledger?: { kind: "customer" | "vendor"; id: string | null } | undefined;
+  /** On the product list, the product whose purchases the name opens. */
+  productId?: string | undefined;
   /** Money movement for payments: "in" is received (customers), "out" is paid (vendors). */
   direction?: "in" | "out" | undefined;
 }

@@ -171,6 +171,7 @@ function ProductsRoute() {
           total: data.total,
           rows: data.items.map((product) => ({
             id: product.id,
+            productId: product.id,
             primary: product.name,
             secondary: product.sku,
             reference: product.category || "No category",

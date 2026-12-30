@@ -12,6 +12,7 @@ import { getConfiguredCurrency } from "@/services/api/apiConfig";
 import { DateRangePresets, NoRecordsForDates } from "@/components/common/date-range-presets";
 import { ListPagination, ListSearchInput } from "@/components/common/list-controls";
 import { PartyLink } from "@/components/common/party-link";
+import { ProductLink } from "@/components/common/product-link";
 import { AppShell } from "@/components/layout/app-shell";
 import type { WorkspaceListRow, WorkspacePageData } from "@/types/common.types";
 import { allDates, type DateRange } from "@/utils/date-ranges";
@@ -431,8 +432,9 @@ export function ModuleListPage({
   );
 }
 
-/** On customer and vendor lists the record itself is the party, so its name opens the ledger. */
+/** On customer and vendor lists the record itself is the party, so its name opens the ledger; a product opens its purchases. */
 function RowName({ row, data }: { row: WorkspaceListRow; data: WorkspacePageData }) {
+  if (row.productId) return <ProductLink id={row.productId}>{row.primary}</ProductLink>;
   if (data.partyColumn || !row.ledger) return <>{row.primary}</>;
   return <PartyLink {...row.ledger}>{row.primary}</PartyLink>;
 }

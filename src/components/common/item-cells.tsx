@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+
+import { ProductLink } from "@/components/common/product-link";
 import type { ReportItemDto } from "@/types/report.types";
 import { formatAmount, formatKg } from "@/utils/format";
 
@@ -9,7 +12,7 @@ export const itemPrice = (item: ReportItemDto): string =>
 
 /** Product, kg and price table cells; a bill with several products gets one line per product. */
 export function ItemCells({ items }: { items: ReportItemDto[] }) {
-  const lines = (render: (item: ReportItemDto) => string) =>
+  const lines = (render: (item: ReportItemDto) => ReactNode) =>
     items.map((item, index) => (
       <span className="block whitespace-nowrap leading-5" key={index}>
         {render(item)}
@@ -17,7 +20,11 @@ export function ItemCells({ items }: { items: ReportItemDto[] }) {
     ));
   return (
     <>
-      <td className="px-4 py-3 text-[12px]">{lines((item) => item.product)}</td>
+      <td className="px-4 py-3 text-[12px]">
+        {lines((item) => (
+          <ProductLink id={item.productId}>{item.product}</ProductLink>
+        ))}
+      </td>
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">{lines(itemKg)}</td>
       <td className="px-4 py-3 text-right text-[12px] tabular-nums">{lines(itemPrice)}</td>
     </>

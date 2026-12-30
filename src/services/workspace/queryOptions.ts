@@ -101,6 +101,22 @@ export const userProfileQueryOptions = () =>
     staleTime,
   });
 
+export const productPurchasesQueryOptions = (
+  productId: string | undefined,
+  from: string,
+  to: string,
+) =>
+  queryOptions({
+    queryKey: ["reports", "product-purchases", productId ?? "all", from, to],
+    queryFn: () =>
+      reportService.getProductPurchases({
+        productId,
+        from: from || undefined,
+        to: to || undefined,
+      }),
+    staleTime,
+  });
+
 export const transactionReportQueryOptions = (
   type: TransactionReportType,
   from: string,

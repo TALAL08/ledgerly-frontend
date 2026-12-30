@@ -3,6 +3,7 @@ import { Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { PartyLink } from "@/components/common/party-link";
+import { ProductLink } from "@/components/common/product-link";
 import { Field } from "@/components/workspace/record-form";
 import { purchaseService } from "@/services/purchase/purchaseService";
 import { salesService } from "@/services/sales/salesService";
@@ -174,7 +175,11 @@ function BillDialog({
                   <tbody className="divide-y divide-border/60">
                     {view.items.map((item) => (
                       <tr key={item.id}>
-                        <td className="px-3 py-2 font-medium">{item.productName}</td>
+                        <td className="px-3 py-2 font-medium">
+                          <ProductLink id={item.productId} onClick={onClose}>
+                            {item.productName}
+                          </ProductLink>
+                        </td>
                         <td className="px-3 py-2 text-right tabular-nums">{item.quantity}</td>
                         <td className="px-3 py-2 text-right tabular-nums">
                           {item.weightKg > 0 ? formatKg(item.weightKg) : "—"}

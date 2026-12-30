@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Package,
+  PackageSearch,
   Settings2,
   Tags,
   ShoppingBag,
@@ -53,6 +54,7 @@ const navigationSections = [
     items: [
       { label: "Sales report", to: "/reports/sales", icon: TrendingUp },
       { label: "Purchase report", to: "/reports/purchases", icon: TrendingDown },
+      { label: "Product purchases", to: "/reports/product-purchases", icon: PackageSearch },
       { label: "Sales & purchases", to: "/reports/sales-purchases", icon: BarChart3 },
       { label: "Customer ledger", to: "/reports/customer-ledger", icon: BookOpenCheck },
       { label: "Vendor ledger", to: "/reports/vendor-ledger", icon: BookOpen },

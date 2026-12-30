@@ -114,6 +114,7 @@ export function purchaseReportItems(items: DocumentViewData["items"]): ReportIte
   return items
     .map((item): ReportItemDto => {
       const base = {
+        productId: item.productId,
         product: item.productName,
         quantity: item.quantity,
         weightKg: item.weightKg,
