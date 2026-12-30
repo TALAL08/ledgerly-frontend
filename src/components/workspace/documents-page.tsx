@@ -63,6 +63,8 @@ export interface DocumentsPageConfig {
   showCondition?: boolean;
   /** Purchases can carry a labour and packing cost on top of the products. */
   showLabourPackingCost?: boolean;
+  /** One product per document. Older ones with several keep their lines, which can be removed. */
+  singleProduct?: boolean;
   allowDescriptionOnly: boolean;
   remainingLabel: "Receivable" | "Payable";
   fetchParties: () => Promise<Array<{ id: string; name: string; company?: string | null }>>;
@@ -624,7 +626,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               {config.allowDescriptionOnly
                 ? `Add product lines, or save a description-only ${config.entityLabel.toLowerCase()} with a total amount.`
-                : "Fill in the details and add at least one product line."}
+                : config.singleProduct
+                  ? "Fill in the details and choose the product."
+                  : "Fill in the details and add at least one product line."}
             </p>
 
             {formError && (
@@ -809,7 +813,9 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold">Product lines</p>
+                  <p className="text-xs font-semibold">
+                    {config.singleProduct ? "Product" : "Product lines"}
+                  </p>
                   {values.items.some((line) => line.pricedByWeight) && (
                     <p
                       className="rounded-lg bg-primary/5 px-3 py-2 text-[11px] leading-5 text-muted-foreground"
@@ -978,19 +984,21 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                         <span className="text-[11px] font-semibold tabular-nums">
                           {formatAmount(lineTotalOf(line))}
                         </span>
-                        <button
-                          aria-label={`Remove line ${index + 1}`}
-                          className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() =>
-                            setValues((v) => ({
-                              ...v,
-                              items: v.items.filter((item) => item.key !== line.key),
-                            }))
-                          }
-                          type="button"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {(!config.singleProduct || values.items.length > 1) && (
+                          <button
+                            aria-label={`Remove line ${index + 1}`}
+                            className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() =>
+                              setValues((v) => ({
+                                ...v,
+                                items: v.items.filter((item) => item.key !== line.key),
+                              }))
+                            }
+                            type="button"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                       {byWeight && !line.pricedByWeight && (
                         <p className="col-span-12 text-[11px] leading-5 text-muted-foreground">
@@ -1023,15 +1031,17 @@ export function DocumentsPage({ config }: { config: DocumentsPageConfig }) {
                       )}
                     </div>
                   ))}
-                  <button
-                    className="text-xs font-semibold text-primary hover:underline"
-                    onClick={() =>
-                      setValues((v) => ({ ...v, items: [...v.items, newLine(byWeight)] }))
-                    }
-                    type="button"
-                  >
-                    + Add product line
-                  </button>
+                  {!config.singleProduct && (
+                    <button
+                      className="text-xs font-semibold text-primary hover:underline"
+                      onClick={() =>
+                        setValues((v) => ({ ...v, items: [...v.items, newLine(byWeight)] }))
+                      }
+                      type="button"
+                    >
+                      + Add product line
+                    </button>
+                  )}
                 </div>
               )}
 

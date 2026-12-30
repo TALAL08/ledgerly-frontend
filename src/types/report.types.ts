@@ -28,7 +28,7 @@ export interface TransactionReportRowDto {
   items: ReportItemDto[];
 }
 
-/** One product line of a purchase, before the order's labour, packing and discount. */
+/** One product line of a purchase, before the order's discount. */
 export interface ProductPurchaseRowDto extends ReportItemDto {
   documentId: string;
   number: string;
@@ -37,6 +37,8 @@ export interface ProductPurchaseRowDto extends ReportItemDto {
   party: string;
   productId: string;
   amount: number;
+  /** Of the whole purchase; on its first line only, so the column adds up. */
+  labourPackingCost?: number;
 }
 
 export interface ProductPurchaseReportDto {
@@ -46,6 +48,7 @@ export interface ProductPurchaseReportDto {
     quantity: number;
     weightKg: number;
     amount: number;
+    labourPackingCost?: number;
     /** Only lines with a weight count; null when there are none. */
     averagePricePerKg: number | null;
   };

@@ -41,6 +41,7 @@ function PurchasesRoute() {
         partyRequired: true,
         showCondition: true,
         showItems: true,
+        singleProduct: true,
         showLabourPackingCost: true,
         allowDescriptionOnly: false,
         remainingLabel: "Payable",

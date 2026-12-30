@@ -49,8 +49,8 @@ export function ProductPurchasesPage({ productId }: { productId?: string | undef
             {productName ? `Purchases of ${productName}` : "Product purchases"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Every time a product was bought: vendor, kg, price and amount. Labour &amp; packing and
-            discounts belong to the whole purchase, so they are not included here.
+            Every time a product was bought: vendor, kg, price and amount. Labour &amp; packing is
+            shown separately and is not part of the amount; discounts are not included.
           </p>
         </section>
 
@@ -147,7 +147,18 @@ function ReportBody({
 
   function exportCsv() {
     downloadCsvFile("product-purchases.csv", [
-      ["Date", "Number", "Vendor", "Product", "Quantity", "Kg", "Price", "Priced per", "Amount"],
+      [
+        "Date",
+        "Number",
+        "Vendor",
+        "Product",
+        "Quantity",
+        "Kg",
+        "Price",
+        "Priced per",
+        "Amount",
+        "Labour & packing",
+      ],
       ...rows.map((row) => [
         row.date,
         row.number,
@@ -158,6 +169,7 @@ function ReportBody({
         row.price,
         row.priceUnit,
         row.amount,
+        row.labourPackingCost ?? 0,
       ]),
     ]);
   }
@@ -189,7 +201,7 @@ function ReportBody({
 
       <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left">
+          <table className="w-full min-w-[920px] text-left">
             <thead className="bg-muted/45">
               <tr className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 <th className="px-5 py-3 font-semibold">Date</th>
@@ -199,7 +211,8 @@ function ReportBody({
                 <th className="px-4 py-3 text-right font-semibold">Quantity</th>
                 <th className="px-4 py-3 text-right font-semibold">Kg</th>
                 <th className="px-4 py-3 text-right font-semibold">Price</th>
-                <th className="px-5 py-3 text-right font-semibold">Amount</th>
+                <th className="px-4 py-3 text-right font-semibold">Amount</th>
+                <th className="px-5 py-3 text-right font-semibold">Labour &amp; packing</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -232,8 +245,11 @@ function ReportBody({
                   <td className="px-4 py-3 text-right tabular-nums">{row.quantity}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{itemKg(row)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{itemPrice(row)}</td>
-                  <td className="px-5 py-3 text-right font-semibold tabular-nums">
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums">
                     {formatAmount(row.amount)}
+                  </td>
+                  <td className="px-5 py-3 text-right tabular-nums">
+                    {row.labourPackingCost ? formatAmount(row.labourPackingCost) : "—"}
                   </td>
                 </tr>
               ))}
@@ -249,8 +265,11 @@ function ReportBody({
                     {formatKg(summary.weightKg)}
                   </td>
                   <td />
-                  <td className="px-5 py-3 text-right tabular-nums">
+                  <td className="px-4 py-3 text-right tabular-nums">
                     {formatAmount(summary.amount)}
+                  </td>
+                  <td className="px-5 py-3 text-right tabular-nums">
+                    {formatAmount(summary.labourPackingCost ?? 0)}
                   </td>
                 </tr>
               </tfoot>
