@@ -21,6 +21,23 @@ describe("date presets", () => {
     });
   });
 
+  it("covers the full Monday to Sunday before this week", () => {
+    const lastWeek = { from: "2026-12-21", to: "2026-12-27" };
+    expect(rangeOf("Last week", new Date(2026, 11, 28))).toEqual(lastWeek); // Monday
+    expect(rangeOf("Last week", new Date(2027, 0, 3))).toEqual(lastWeek); // Sunday
+    expect(rangeOf("Last week", new Date(2027, 0, 4))).toEqual({
+      from: "2026-12-28",
+      to: "2027-01-03", // across the year end
+    });
+  });
+
+  it("covers the whole of last year", () => {
+    expect(rangeOf("Last year", new Date(2027, 0, 1))).toEqual({
+      from: "2026-01-01",
+      to: "2026-12-31",
+    });
+  });
+
   it("covers this month, last month and this year", () => {
     const now = new Date(2027, 0, 15);
     expect(rangeOf("This month", now)).toEqual({ from: "2027-01-01", to: "2027-01-15" });

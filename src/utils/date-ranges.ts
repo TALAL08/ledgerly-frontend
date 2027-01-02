@@ -20,16 +20,25 @@ export interface DatePreset {
   range: (now?: Date) => DateRange;
 }
 
+/** Weeks start on Monday. */
+const daysSinceMonday = (date: Date) => (date.getDay() + 6) % 7;
+
 export const datePresets: DatePreset[] = [
   { label: "Today", range: todayRange },
   {
-    // Weeks start on Monday.
     label: "This week",
     range: (now = new Date()) =>
-      range(
-        new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)),
-        now,
-      ),
+      range(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysSinceMonday(now)), now),
+  },
+  {
+    label: "Last week",
+    range: (now = new Date()) => {
+      const monday = now.getDate() - daysSinceMonday(now);
+      return range(
+        new Date(now.getFullYear(), now.getMonth(), monday - 7),
+        new Date(now.getFullYear(), now.getMonth(), monday - 1),
+      );
+    },
   },
   {
     label: "This month",
@@ -46,6 +55,11 @@ export const datePresets: DatePreset[] = [
   {
     label: "This year",
     range: (now = new Date()) => range(new Date(now.getFullYear(), 0, 1), now),
+  },
+  {
+    label: "Last year",
+    range: (now = new Date()) =>
+      range(new Date(now.getFullYear() - 1, 0, 1), new Date(now.getFullYear() - 1, 11, 31)),
   },
 ];
 
